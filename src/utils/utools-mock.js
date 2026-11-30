@@ -2,7 +2,8 @@
  * 浏览器调试用 uTools API mock（无 window.utools 时生效）
  * 行为尽量贴近真实环境：onPluginEnter 自动以主入口进入；
  * dbStorage 用 localStorage 持久化，便于调试收藏/设置。
- * 控制台辅助：window.__devtoolsMock.enter('timestamp') 可模拟从指令进入工具。
+ * 控制台辅助（仅开发构建挂载，发行构建不暴露任何调试入口）：
+ * window.__devtoolsMock.enter('timestamp') 可模拟从指令进入工具。
  */
 
 const listeners = { enter: [], out: [] }
@@ -88,8 +89,8 @@ const mock = {
   showNotification() {},
 }
 
-/** 浏览器控制台调试辅助 */
-if (typeof window !== 'undefined') {
+/** 浏览器控制台调试辅助：仅开发构建（vite dev / vitest）挂载，发行构建中由 DEV=false 整体裁剪（审核建议整改 2） */
+if (typeof window !== 'undefined' && import.meta.env?.DEV) {
   window.__devtoolsMock = {
     /** 模拟通过指令进入插件，如 enter('timestamp') */
     enter(code = 'devtools-kit') {

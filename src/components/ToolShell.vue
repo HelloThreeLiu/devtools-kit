@@ -7,12 +7,22 @@
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import Icon from './Icon.vue'
 import { toolById } from '../tools/index.js'
-import { favorites, toggleFavorite, listHistory, removeHistory, clearHistory } from '../utils/db.js'
+import {
+  favorites,
+  toggleFavorite,
+  listHistory,
+  removeHistory,
+  clearHistory,
+  cryptoHistoryEnabled,
+  setCryptoHistory,
+  CRYPTO_TOOLS,
+} from '../utils/db.js'
 import { navigate } from '../router.js'
 import { replay } from '../utils/replay.js'
 import { useMainResultKey } from '../utils/mainResult.js'
 import { relTime } from '../utils/convert/timestamp.js'
 import { toast } from '../utils/toast.js'
+import { services, inUtoolsEnv } from '../utils/utools.js'
 
 // Ctrl/Cmd + Enter 复制工具主结果（PRD 4.2-2）：document 级监听，随本组件卸载移除
 useMainResultKey()
@@ -63,6 +73,26 @@ function onClear() {
   clearHistory(props.toolId)
   toast('已清空本工具历史')
 }
+
+/* ---------- 加解密历史开关（审核建议整改 1）：明文 / 密钥属敏感材料，默认不落盘 ---------- */
+
+const isCryptoTool = computed(() => CRYPTO_TOOLS.has(props.toolId))
+const cryptoHistOn = computed(() => cryptoHistoryEnabled())
+
+/** 历史文件位置（界面写明数据存于本机；浏览器调试模式无文件路径则不显示具体位置） */
+const histPath = (() => {
+  try {
+    return typeof services.historyPath === 'function' ? String(services.historyPath() || '') : ''
+  } catch (e) {
+    return ''
+  }
+})()
+
+function onToggleCryptoHist() {
+  const next = !cryptoHistOn.value
+  setCryptoHistory(next)
+  toast(next ? '已开启记录：明文 / 密文将保存到本机历史文件' : '已关闭并清除已记录的加解密历史')
+}
 </script>
 
 <template>
@@ -95,6 +125,18 @@ function onClear() {
           <span>历史记录</span>
           <span class="tag">{{ records.length }}</span>
         </div>
+
+        <!-- 加解密工具：密钥 / 明文属敏感材料，默认不落盘，显式开启才记录（审核建议整改 1） -->
+        <div v-if="isCryptoTool" class="hist-crypto">
+          <label class="hist-crypto-row">
+            <input type="checkbox" :checked="cryptoHistOn" @change="onToggleCryptoHist" />
+            <span>记录加解密历史（含明文 / 密文）</span>
+          </label>
+          <span class="hist-note">
+            {{ cryptoHistOn ? '已开启：输入与输出会保存到本机历史文件，请谨慎使用' : '默认关闭：不保存任何加解密内容' }}
+          </span>
+        </div>
+
         <div class="hist-list">
           <div v-for="(r, i) in records" :key="r.ts + i" class="hist-row">
             <button type="button" class="hist-main" :title="r.input" @click="onReplay(r)">
@@ -109,6 +151,10 @@ function onClear() {
           <div v-if="!records.length" class="hist-empty">暂无历史记录<br /><span>有效转换结果会自动记录在这里（点击可回填）</span></div>
         </div>
         <button v-if="records.length" type="button" class="hist-clear" @click="onClear">清空本工具历史</button>
+        <!-- 数据位置说明（审核建议整改 1）：界面写明历史文件位置；清空时整文件覆盖为空结构 -->
+        <div class="hist-path" :title="histPath || undefined">
+          历史仅保存在本机<template v-if="histPath">：<span class="hist-path-text">{{ histPath }}</span></template><template v-else>（{{ inUtoolsEnv ? '插件本地数据目录' : '浏览器调试模式存于 localStorage' }}）</template>，不随账号同步
+        </div>
       </div>
 
       <button

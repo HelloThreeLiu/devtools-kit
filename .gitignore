@@ -25,3 +25,7 @@ dist-ssr
 
 # 本地设计稿（图标方案等，不入库）
 原型/
+
+# AI 技能本地安装产物（提交发布时勿纳入）
+.agents/
+skills-lock.json

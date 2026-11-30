@@ -1245,6 +1245,49 @@ a { color: inherit; text-decoration: none; }
 }
 .hist-clear:hover { background: var(--danger-weak); }
 
+/* 加解密历史开关（aes / rsa）：默认不落盘，显式开启才记录（审核建议整改 1） */
+.hist-crypto {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-8) var(--sp-12);
+  border-bottom: 1px solid var(--border);
+}
+.hist-crypto-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-6);
+  font-size: var(--fs-12);
+  color: var(--fg);
+  cursor: pointer;
+}
+.hist-crypto-row input { accent-color: var(--accent); }
+.hist-note {
+  font-size: var(--fs-12);
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+/* 数据位置说明：写明历史文件在本机的位置（审核建议整改 1） */
+.hist-path {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-6) var(--sp-12);
+  border-top: 1px solid var(--border);
+  font-size: 10px;
+  color: var(--muted);
+  opacity: 0.9;
+  min-width: 0;
+}
+.hist-path-text {
+  font-family: var(--mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
 /* 主界面 · 最近使用 */
 .recent-bar {
   display: flex;

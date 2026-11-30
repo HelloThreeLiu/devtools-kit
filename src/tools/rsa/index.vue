@@ -12,13 +12,14 @@ import Icon from '../../components/Icon.vue'
 import { RSA_BITS, validatePem } from '../../utils/convert/rsa.js'
 import { copyText } from '../../utils/clipboard.js'
 import { toast } from '../../utils/toast.js'
-import { services, servicesInfo } from '../../utils/utools.js'
+import { services } from '../../utils/utools.js'
 import { useHistRecorder } from '../../utils/histRecorder.js'
 import { useMainResult } from '../../utils/mainResult.js'
 import { useReplay } from '../../utils/replay.js'
 import { consumeEnterPayload } from '../../router.js'
 
-/* preload 版本探测：RSA 六个动作是 v1.2 批次新增，旧装载的 preload 不含（给出生效指引而非裸错误） */
+/* preload 能力探测：RSA 六个动作随插件装载，检测不到说明组件未就绪（提示用户可操作的恢复步骤，
+   不暴露内部构建标记与开发目录信息——审核建议整改 2） */
 const rsaReady =
   typeof services.rsaGenerateKeyPair === 'function' &&
   typeof services.rsaExtractPublic === 'function' &&
@@ -26,8 +27,7 @@ const rsaReady =
   typeof services.rsaPrivateDecrypt === 'function' &&
   typeof services.rsaSign === 'function' &&
   typeof services.rsaVerify === 'function'
-const PRELOAD_STALE_MSG =
-  '当前装载的 preload 版本不含 RSA 能力：请在 uTools 开发者模式下重新安装本插件（或重启 uTools）后重试——修改 preload.js 需重新装载才生效'
+const PRELOAD_STALE_MSG = '插件组件未就绪：请重新安装本插件后重试（也可先重启 uTools）；若仍未恢复，请更新到最新版本'
 
 /* ---------- ① 密钥 ---------- */
 
@@ -257,16 +257,10 @@ onMounted(() => {
 
 <template>
   <div class="tool-body">
-    <!-- preload 版本过旧提示 -->
+    <!-- 组件未就绪提示（面向用户的可操作指引，不含内部构建信息——审核建议整改 2） -->
     <div v-if="!rsaReady" class="alert" role="alert">
       <Icon name="alert" />
-      <div class="alert-body">
-        {{ PRELOAD_STALE_MSG }}
-        <div style="margin-top: 4px; font-family: var(--mono); font-size: var(--fs-12)">
-          诊断：当前 preload 构建标记 = {{ servicesInfo.buildTag }}；可用动作 = {{ servicesInfo.methods || '（无）' }}。
-          请核对 uTools 开发者面板中本插件绑定的目录是否为仓库的 <b>dist</b> 目录（该目录下 preload.js 应含 rsaGenerateKeyPair）。
-        </div>
-      </div>
+      <div class="alert-body">{{ PRELOAD_STALE_MSG }}</div>
     </div>
 
     <!-- 使用指引 -->

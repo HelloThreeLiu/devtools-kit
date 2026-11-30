@@ -95,7 +95,13 @@ export default {
     return true
   },
 
-  /** 另存为在浏览器调试模式不可用（UI 按环境隐藏入口），此处仅兜底 */
+  /** 历史文件位置（界面展示用）；浏览器调试模式历史保存在 localStorage，无文件路径 */
+  historyPath() {
+    return ''
+  },
+
+  /** 另存为在浏览器调试模式不可用（UI 按环境隐藏入口），此处仅兜底。
+      真实实现在 preload：保存位置由 preload 弹出宿主对话框取得，接口不接收路径参数（审核必改项） */
   saveFile() {
     throw new Error('浏览器调试模式不支持保存文件')
   },

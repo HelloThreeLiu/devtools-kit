@@ -64,6 +64,43 @@ const HISTORY_CAP = 50 // 每工具最多 50 条，LRU 淘汰
 const INPUT_CAP = 5000 // 输入超长截断存储（回填以截断内容为准）
 const OUTPUT_CAP = 200 // 输出仅存摘要
 
+/* 加解密历史（审核建议整改 1）：明文 / 密钥属敏感材料，默认不落盘。
+   用户在历史面板显式开启后才记录；关闭开关时立即清除已记录内容并整文件覆盖落盘。 */
+export const CRYPTO_TOOLS = new Set(['aes', 'rsa'])
+
+const cryptoHistOn = ref(getSettings().recordCryptoHistory === true) // 默认关闭
+
+/** 加解密历史是否开启记录（默认关闭） */
+export function cryptoHistoryEnabled() {
+  return cryptoHistOn.value
+}
+
+/**
+ * 开关加解密历史记录。
+ * 开启：此后 aes / rsa 的输入输出（含明文 / 密文）会像普通工具一样落盘到本机历史文件；
+ * 关闭：立即清除两个工具的已记录内容并整文件覆盖写入（清空即整文件覆盖为空结构）。
+ */
+export function setCryptoHistory(enabled) {
+  cryptoHistOn.value = !!enabled
+  saveSettings({ recordCryptoHistory: cryptoHistOn.value })
+  if (!cryptoHistOn.value) {
+    // 关闭即清除：历史尚未加载完成时（启动窗口）先加载再对账清理，不留磁盘残留（审查 M-2）
+    ensureHistory().then(() => {
+      let changed = false
+      for (const id of CRYPTO_TOOLS) {
+        if (historyCache.value.history[id]) {
+          delete historyCache.value.history[id]
+          changed = true
+        }
+      }
+      if (changed) {
+        historyTick.value++
+        flushHistory()
+      }
+    })
+  }
+}
+
 const historyCache = ref(null) // { version, history: { toolId: [{ input, output, ts }] } }
 const historyTick = ref(0) // 变更计数：界面读取它建立响应依赖
 const flushTimers = {}
@@ -84,6 +121,7 @@ function historyReady() {
 
 /** 记录一条历史：1s 防抖落盘；与末条输入+输出均相同则跳过，输入相同而输出不同则原地更新（如切换输出开关后重录，W2 审查 I-1） */
 export async function recordHistory(toolId, input, output) {
+  if (CRYPTO_TOOLS.has(toolId) && !cryptoHistOn.value) return // 加解密工具默认不记录（审核建议整改 1）
   await ensureHistory()
   const h = historyCache.value.history
   const sIn = String(input ?? '')
@@ -108,7 +146,9 @@ export async function recordHistory(toolId, input, output) {
 async function flushHistory() {
   if (!historyReady()) return
   try {
-    services.historyWrite(historyCache.value)
+    const ok = services.historyWrite(historyCache.value)
+    // 拒绝写入不再完全静默：白名单/超限被 preload 拒绝时至少留一条可排查的痕迹（审查 M-1）
+    if (!ok) console.warn('[devtools-kit] 历史写入被拒绝（本次变更仅内存生效）')
   } catch (e) {
     /* 降级：仅内存生效 */
   }

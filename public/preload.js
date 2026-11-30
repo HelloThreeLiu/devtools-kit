@@ -110,15 +110,103 @@ function readHistory() {
   return { version: 1, history: {} }
 }
 
-function writeHistory(data) {
+function writeHistory(json) {
   const dir = utools.getPluginLocalDataPath()
   fs.mkdirSync(dir, { recursive: true })
-  fs.writeFileSync(historyFile(), JSON.stringify(data), 'utf-8')
+  // 原子落盘：先写临时文件再整体替换，写入中途崩溃不会残留半文件（旧文件保持完整，审查 M-5）
+  const tmp = historyFile() + '.tmp'
+  fs.writeFileSync(tmp, json, 'utf-8')
+  fs.renameSync(tmp, historyFile())
+}
+
+/* ---------- 历史写入防线（审核建议整改 3）：前端 50 条 / 5000 字符的裁剪不是唯一防线，
+   preload 侧按已知 toolId 白名单与长度 / 条数上限兜底校验，异常数据一律拒绝写入，
+   避免把本地 history.json 写坏或无限增大。 ---------- */
+
+const HISTORY_TOOL_IDS = new Set([
+  'timestamp', 'base64', 'base32', 'file-b64', 'url-codec', 'json', 'radix', 'hash',
+  'aes', 'rsa', 'unicode', 'encoding', 'date-calc', 'uuid', 'case-convert',
+  'text-stat', 'qrcode', 'color',
+])
+const MAX_HISTORY_TOOLS = 24 // 工具总数 18，留少量余量
+const MAX_RECORDS_PER_TOOL = 60 // 前端每工具 50 条，60 为防异常上限
+const MAX_TOTAL_RECORDS = 1200
+const MAX_INPUT_CHARS = 5200 // 前端截断 5000
+const MAX_OUTPUT_CHARS = 500 // 前端摘要 200
+const MAX_HISTORY_FILE_CHARS = 8 * 1024 * 1024 // 序列化后全文上限
+const HISTORY_RECORD_KEYS = new Set(['input', 'output', 'ts'])
+
+/** 全量校验前端传入的历史结构：任一维度超限即整体拒绝（不做静默裁剪，避免掩盖异常） */
+function isValidHistory(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return false
+  if (data.version !== 1) return false
+  // 顶层仅允许 version / history 两个键，附带字段一律拒绝（审查 M-4）
+  if (Object.keys(data).some((k) => k !== 'version' && k !== 'history')) return false
+  const h = data.history
+  if (!h || typeof h !== 'object' || Array.isArray(h)) return false
+  const ids = Object.keys(h)
+  if (ids.length > MAX_HISTORY_TOOLS) return false
+  let total = 0
+  for (const id of ids) {
+    if (!HISTORY_TOOL_IDS.has(id)) return false
+    const list = h[id]
+    if (!Array.isArray(list) || list.length > MAX_RECORDS_PER_TOOL) return false
+    total += list.length
+    if (total > MAX_TOTAL_RECORDS) return false
+    for (const r of list) {
+      if (!r || typeof r !== 'object' || Array.isArray(r)) return false
+      if (!Number.isFinite(r.ts)) return false
+      if (typeof r.input !== 'string' || r.input.length > MAX_INPUT_CHARS) return false
+      if (typeof r.output !== 'string' || r.output.length > MAX_OUTPUT_CHARS) return false
+      for (const k of Object.keys(r)) {
+        if (!HISTORY_RECORD_KEYS.has(k)) return false
+      }
+    }
+  }
+  return true
+}
+
+/* ---------- 文件保存（R1.5 另存为，审核必改项）：保存位置由 preload 自己调用
+   utools.showSaveDialog 取得并直接落盘，本接口不接受渲染进程传入的任何路径——
+   fileName 仅作为对话框的默认文件名建议（会剥离全部路径成分），
+   实际写入路径完全由用户在对话框中的选择决定。 ---------- */
+
+/** 单次写入硬上限：32 MB（前端 >10 MB 仅警告；此上限防渲染层异常输入撑爆内存 / 磁盘） */
+const SAVE_MAX_BYTES = 32 * 1024 * 1024
+const SAVE_MAX_B64_CHARS = Math.ceil((SAVE_MAX_BYTES * 4) / 3) + 4
+
+/** 对话框默认文件名：仅保留文件名部分并剔除非法字符，防止把对话框初始位置指到任意目录 */
+function sanitizeFileName(name) {
+  const base = path
+    .basename(String(name ?? ''))
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '')
+    .replace(/^\.+/, '') // '..' / '...' 等纯点名称会被当作目录层级，一并剥除
+    .trim()
+    .slice(0, 200)
+  return base || 'converted.bin'
+}
+
+/** 校验保存对话框返回的路径：非空、绝对路径、非根 / 盘符、不是已存在的目录 */
+function validateDialogPath(filePath) {
+  const p = path.normalize(String(filePath))
+  if (!p.trim()) throw new Error('保存路径为空')
+  if (!path.isAbsolute(p)) throw new Error('保存路径必须是绝对路径')
+  const root = path.parse(p).root
+  if (path.resolve(p) === path.resolve(root)) throw new Error('保存路径不能是根目录 / 盘符')
+  let st = null
+  try {
+    st = fs.statSync(p)
+  } catch (e) {
+    /* 不存在 → 新文件，可写 */
+  }
+  if (st && st.isDirectory()) throw new Error('保存目标是一个目录，请在对话框中选择文件名')
+  return p
 }
 
 window.services = {
   /** 构建标记：preload 只在插件装载时执行一次，用于诊断「渲染进程新、preload 旧」的版本偏差 */
-  __buildTag: 'v1.1.0-20261128',
+  __buildTag: 'v1.1.1-20261130',
   /**
    * 哈希计算（PRD 4.3.6）
    * @param {string} text
@@ -170,22 +258,63 @@ window.services = {
     return readHistory()
   },
 
-  /** 全量覆盖写入（前端负责合并与裁剪） */
+  /**
+   * 全量覆盖写入（前端负责合并与裁剪）。preload 侧按 toolId 白名单、条数与长度上限兜底校验，
+   * 任何超限 / 未知结构一律拒绝写入并返回 false（审核建议整改 3）。
+   * @returns {boolean} 是否成功写入
+   */
   historyWrite(data) {
-    if (!data || typeof data !== 'object' || data.version !== 1) return false
-    writeHistory(data)
-    return true
+    if (!isValidHistory(data)) return false
+    try {
+      // 序列化一次并以该结果落盘：长度检查与实际写入的内容严格一致，
+      // 不给 getter / Proxy 两次序列化返回不同结果的绕过空间（审查 I-1）
+      const json = JSON.stringify(data)
+      if (json.length > MAX_HISTORY_FILE_CHARS) return false
+      writeHistory(json)
+      return true
+    } catch (e) {
+      return false
+    }
+  },
+
+  /** 历史文件位置（仅用于界面展示「数据存于本机」，不含敏感内容） */
+  historyPath() {
+    return historyFile()
   },
 
   /**
-   * 保存文件（R1.5 另存为：前端经 utools.showSaveDialog 取得路径后落盘）
-   * @param {string} filePath 绝对路径（来自宿主保存对话框）
-   * @param {string} base64 文件内容的 Base64（不含 Data URL 前缀）
-   * @returns {boolean}
+   * 保存文件（R1.5 另存为，审核必改项）：保存位置由 preload 调用宿主保存对话框取得并直接落盘，
+   * 接口不接收路径参数。若渲染层仍按旧签名传入字符串路径，直接拒绝。
+   * @param {{ base64: string, fileName?: string, title?: string }} opts
+   *   base64 文件内容（不含 Data URL 前缀）；fileName 仅作为对话框默认文件名（剥离路径成分）；
+   *   title 对话框标题。
+   * @returns {boolean} true 已写入；false 用户在对话框中取消
+   * @throws 任何校验失败（超限 / 非法路径 / 目录 / 根路径）
    */
-  saveFile(filePath, base64) {
-    if (typeof filePath !== 'string' || !filePath) throw new Error('缺少保存路径')
-    fs.writeFileSync(filePath, Buffer.from(String(base64 || ''), 'base64'))
+  saveFile(opts) {
+    if (typeof opts === 'string') {
+      // 旧签名 saveFile(filePath, base64) 已废除：渲染进程不得指定写入路径（审核必改项）
+      throw new Error('保存接口不接受路径参数：保存位置一律由宿主保存对话框选择')
+    }
+    const o = opts && typeof opts === 'object' ? opts : {}
+    if (typeof utools.showSaveDialog !== 'function') throw new Error('当前 uTools 版本不支持保存对话框')
+    const base64 = o.base64
+    if (typeof base64 !== 'string') throw new Error('缺少文件内容（base64）')
+    if (base64.length > SAVE_MAX_B64_CHARS) {
+      throw new Error(`内容超出单次保存上限（${SAVE_MAX_BYTES / (1024 * 1024)} MB），请拆分后再保存`)
+    }
+    const content = Buffer.from(base64, 'base64')
+    if (content.length > SAVE_MAX_BYTES) {
+      throw new Error(`内容超出单次保存上限（${SAVE_MAX_BYTES / (1024 * 1024)} MB），请拆分后再保存`)
+    }
+    // 保存位置：由本层弹出对话框取得（用户取消 → 返回 false，静默）
+    const chosen = utools.showSaveDialog({
+      title: typeof o.title === 'string' && o.title.trim() ? o.title.trim() : '另存为文件',
+      defaultPath: sanitizeFileName(o.fileName),
+    })
+    if (typeof chosen !== 'string' || !chosen.trim()) return false
+    const filePath = validateDialogPath(chosen)
+    fs.writeFileSync(filePath, content)
     return true
   },
 }

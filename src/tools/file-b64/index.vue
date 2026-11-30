@@ -168,9 +168,10 @@ const sourceLabel = computed(() =>
   dec.value.ok ? (dec.value.source === 'dataurl' ? 'Data URL' : '魔数嗅探') : '—',
 )
 
-/* 宿主能力（浏览器调试隐藏入口） */
+/* 宿主能力（浏览器调试隐藏入口）。另存为：保存位置由 preload 弹出宿主对话框取得，
+   前端只提供内容与默认文件名，不接触写入路径（审核必改项） */
 const copyImgSupported = inUtoolsEnv && typeof utools.copyImage === 'function'
-const saveSupported = inUtoolsEnv && typeof utools.showSaveDialog === 'function' && typeof services.saveFile === 'function'
+const saveSupported = inUtoolsEnv && typeof services.saveFile === 'function'
 
 function onCopyImage() {
   if (!copyImgSupported || !previewOk.value) return
@@ -180,14 +181,13 @@ function onCopyImage() {
 
 function onSaveFile() {
   if (!saveSupported || !dec.value.ok) return
-  const ext = extFromMime(dec.value.mime)
-  const filePath = utools.showSaveDialog({
-    title: '另存为文件',
-    defaultPath: `converted.${ext}`,
-  })
-  if (!filePath) return // 取消 → 静默
   try {
-    services.saveFile(filePath, dec.value.base64)
+    const saved = services.saveFile({
+      title: '另存为文件',
+      fileName: `converted.${extFromMime(dec.value.mime)}`,
+      base64: dec.value.base64,
+    })
+    if (saved === false) return // 用户在对话框取消 → 静默
     toast('已保存')
   } catch (e) {
     toast('保存失败：' + (e?.message || '未知原因'))
