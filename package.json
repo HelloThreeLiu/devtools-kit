@@ -4,7 +4,7 @@
     "dev": "vite",
     "build": "vite build",
     "test": "vitest run",
-    "audit": "node scripts/check-imports.js && node scripts/check-payload-hooks.js && node scripts/check-css-classes.js && node scripts/check-match-regex.mjs",
+    "audit": "node scripts/check-imports.js && node scripts/check-payload-hooks.js && node scripts/check-css-classes.js && node scripts/check-match-regex.mjs && node scripts/check-history-whitelist.js",
     "check": "node scripts/validate-plugin.mjs && npm run audit && npm run build && node scripts/check-dist.mjs"
   },
   "dependencies": {
