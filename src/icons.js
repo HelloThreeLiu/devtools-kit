@@ -38,6 +38,7 @@ const ICONS = {
   shield: '<path d="M12 3l7.5 3v5.5c0 4.6-3.2 7.8-7.5 9.5-4.3-1.7-7.5-4.9-7.5-9.5V6z"/><path d="M9 12l2.2 2.2 3.8-4"/>',
   lock: '<rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.2 10.5V7.2a3.8 3.8 0 0 1 7.6 0v3.3M12 14.2v2.4"/>',
   key: '<circle cx="7.8" cy="15.8" r="3.8"/><path d="M10.6 13L19.5 4.1M16 6.5l3.2 3.2M13.2 9.3l2.4 2.4"/>',
+  ruler: '<path d="M3.2 16.4 16.4 3.2l4.4 4.4L7.6 20.8z"/><path d="m7.9 8.6 2 2M11.4 5.1l2 2M4.4 12.1l2 2"/>',
 }
 
 let spriteInjected = false

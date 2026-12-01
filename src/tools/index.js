@@ -21,6 +21,7 @@ import CaseConvertTool from './case-convert/index.vue'
 import TextStatTool from './text-stat/index.vue'
 import QrcodeTool from './qrcode/index.vue'
 import ColorTool from './color/index.vue'
+import UnitConvertTool from './unit-convert/index.vue'
 
 /** 主入口 feature.code（指向主界面） */
 export const MAIN_CODE = 'devtools-kit'
@@ -263,6 +264,18 @@ export const tools = [
     cmds: ['颜色转换', 'color', '取色'],
     keywords: 'hex rgb hsl 取色 设计',
     component: ColorTool,
+  },
+  {
+    id: 'unit-convert',
+    code: 'unit-convert',
+    name: '单位换算',
+    description: '长度 / 面积 / 重量 / 温度 / 数据大小 / 时间单位互转',
+    icon: 'ruler',
+    category: 'design',
+    priority: 'P1',
+    cmds: ['单位换算', '长度换算', '存储单位换算', 'unit-convert'],
+    keywords: '面积 重量 温度 字节 kb mb gb 数据大小 温度转换 时分秒 gib mib',
+    component: UnitConvertTool,
   },
 ]
 
