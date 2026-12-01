@@ -274,7 +274,7 @@ export const tools = [
     category: 'design',
     priority: 'P1',
     cmds: ['单位换算', '长度换算', '存储单位换算', 'unit-convert'],
-    keywords: '面积 重量 温度 字节 kb mb gb 数据大小 温度转换 时分秒 gib mib',
+    keywords: '字节 kb mb gb 温度转换 时分秒 gib mib 公斤 千克 磅 英尺 英寸 英里 摄氏 华氏',
     component: UnitConvertTool,
   },
 ]

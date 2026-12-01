@@ -126,9 +126,9 @@ function writeHistory(json) {
 const HISTORY_TOOL_IDS = new Set([
   'timestamp', 'base64', 'base32', 'file-b64', 'url-codec', 'json', 'radix', 'hash',
   'aes', 'rsa', 'unicode', 'encoding', 'date-calc', 'uuid', 'case-convert',
-  'text-stat', 'qrcode', 'color',
+  'text-stat', 'qrcode', 'color', 'unit-convert',
 ])
-const MAX_HISTORY_TOOLS = 24 // 工具总数 18，留少量余量
+const MAX_HISTORY_TOOLS = 24 // 工具总数 19，留少量余量
 const MAX_RECORDS_PER_TOOL = 60 // 前端每工具 50 条，60 为防异常上限
 const MAX_TOTAL_RECORDS = 1200
 const MAX_INPUT_CHARS = 5200 // 前端截断 5000

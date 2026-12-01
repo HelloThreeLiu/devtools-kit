@@ -3,6 +3,7 @@ const fs = require('fs')
 const files = [
   'timestamp', 'base64', 'base32', 'file-b64', 'url-codec', 'json', 'radix', 'date-calc',
   'hash', 'aes', 'rsa', 'color', 'unicode', 'encoding', 'case-convert', 'text-stat', 'qrcode',
+  'unit-convert',
 ]
 let bad = []
 for (const f of files) {
