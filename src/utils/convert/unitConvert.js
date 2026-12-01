@@ -3,7 +3,7 @@
  * 六类数据表驱动：长度 / 面积 / 重量 / 温度 / 数据大小 / 时间，共 50 单位。
  * · 线性单位：因子以十进制精确分数（BigInt）承载，换算全程有理运算、仅末次舍入，
  *   精确定义值（如 1 ft = 12 in、1 lb = 16 oz）严格无损
- * · 温度仿射特例：{ toBase, fromBase } 精确函数对（°F / K），°C 为恒等线性
+ * · 温度仿射特例：{ toBase, fromBase } 仿射函数对（浮点，°F / K），°C 为恒等线性
  * · 数据大小双标准并存：SI ×1000 / IEC ×1024 / bit 倍数（note 字段用于界面标注）
  * 纯函数、零依赖；新增类别只需向 UNIT_CATEGORIES 追加一份数据表。
  * 设计文档：docs/superpowers/specs/2026-12-01-unit-convert-design.md
@@ -25,6 +25,7 @@ function exactRational(v) {
   const bits = bits64[0]
   const rawExp = Number((bits >> 52n) & 0x7ffn)
   const mant = (bits & 0xfffffffffffffn) | (rawExp ? 1n << 52n : 0n)
+  // 规格化数 v = m×2^(rawExp−1075)（1023 偏置 + 52 尾数位）；次正规数从 2^-1074（1023 偏置 + 51）起
   const e = rawExp ? rawExp - 1075 : -1074
   return {
     n: (bits >> 63n ? -1n : 1n) * (e > 0 ? mant << BigInt(e) : mant),
@@ -46,7 +47,7 @@ function mulFrac(v, f) {
   return { n: n * f.n, d: d * f.d }
 }
 
-/** 线性单位：1 个该单位 = factor 个基准单位；frac 供精确换算，factor 为展示用双精度近似 */
+/** 线性单位：1 个该单位 = factor 个基准单位。factor 为折合基准单位的双精度值（展示 / baseUnitOf 识别 / 浮点路径分派），换算走 frac 精确分数 */
 const u = (id, name, symbol, f, note = '') => ({
   id,
   name,
@@ -56,7 +57,7 @@ const u = (id, name, symbol, f, note = '') => ({
   note,
 })
 
-/** 仿射单位（温度）：toBase/fromBase 为精确函数 */
+/** 仿射单位（温度）：toBase/fromBase 为仿射函数对（浮点） */
 const au = (id, name, symbol, toBase, fromBase, note = '') => ({ id, name, symbol, toBase, fromBase, note })
 
 export const UNIT_CATEGORIES = [
@@ -189,9 +190,9 @@ export function parseInput(str) {
 
 /* ---------- 换算 ---------- */
 
-// 浮点路径仅用于温度类（其线性单位只有恒等 °C，×1 / ÷1 无损）
-const toBaseNum = (unit, v) => (typeof unit.factor === 'number' ? v * unit.factor : unit.toBase(v))
-const fromBaseNum = (unit, v) => (typeof unit.factor === 'number' ? v / unit.factor : unit.fromBase(v))
+// 浮点路径仅用于温度类（其线性单位只有恒等 °C，×1 / ÷1 无损）；frac 在则为线性单位，统一分派依据
+const toBaseNum = (unit, v) => (unit.frac ? v * unit.factor : unit.toBase(v))
+const fromBaseNum = (unit, v) => (unit.frac ? v / unit.factor : unit.fromBase(v))
 
 /** 线性精确换算：value×(nF/dF)÷(nT/dT)，全程有理运算、仅末次舍入 */
 function convertExact(value, fromFrac, toFrac) {
@@ -215,6 +216,9 @@ export function convert(catId, value, fromId, toId) {
  * @returns {Array<{ id:string, name:string, symbol:string, note:string, value:number, isSource:boolean }>}
  */
 export function convertAll(catId, value, fromId) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw new TypeError(`value 必须为有限数字：${value}`)
+  }
   const cat = categoryOf(catId)
   const from = unitOf(catId, fromId)
   const exact = cat.units.every((x) => x.frac)

@@ -33,6 +33,9 @@ describe('数据表完整性', () => {
     expect(baseUnitOf('length')).toBe('m')
     expect(baseUnitOf('data')).toBe('b')
     expect(baseUnitOf('temperature')).toBe('c')
+    expect(baseUnitOf('area')).toBe('m2')
+    expect(baseUnitOf('weight')).toBe('kg')
+    expect(baseUnitOf('time')).toBe('s')
     expect(unitOf('data', 'gib').symbol).toBe('GiB')
     expect(() => baseUnitOf('speed')).toThrow(TypeError)
     expect(() => unitOf('length', 'xx')).toThrow(TypeError)
@@ -65,6 +68,7 @@ describe('精确换算向量（定义精确值）', () => {
     expect(convert('length', 1, 'nmi', 'm')).toBe(1852)
     expect(convert('length', 1, 'in', 'm')).toBe(0.0254)
     expect(convert('length', 1, 'ft', 'in')).toBe(12)
+    expect(convert('length', -1, 'mi', 'm')).toBe(-1609.344)
   })
 
   test('面积（含亩 2000/3）', () => {
@@ -72,6 +76,8 @@ describe('精确换算向量（定义精确值）', () => {
     expect(convert('area', 1, 'mu', 'm2')).toBeCloseTo(2000 / 3, 12)
     expect(convert('area', 1, 'ft2', 'm2')).toBe(0.09290304)
     expect(convert('area', 1, 'in2', 'mm2')).toBeCloseTo(645.16, 10)
+    // 负值走有理引擎负分子路径（mu 分母 2000 带余除法）；1 m² = 3/2000 亩
+    expect(convert('area', -1, 'm2', 'mu')).toBeCloseTo(-3 / 2000, 12)
   })
 
   test('重量', () => {
@@ -109,7 +115,7 @@ describe('精确换算向量（定义精确值）', () => {
 describe('往返一致性', () => {
   test('每类抽样值 a→b→a 回到原值（全部单位两两组合）', () => {
     const cases = [
-      ['length', 123.456],
+      ['length', -123.456],
       ['area', 7.5],
       ['weight', 0.123],
       ['temperature', -17.25],
@@ -159,6 +165,7 @@ describe('convertAll', () => {
     expect(() => convert('length', 1, 'xx', 'm')).toThrow(TypeError)
     expect(() => convert('length', NaN, 'm', 'km')).toThrow(TypeError)
     expect(() => convertAll('length', 1, 'xx')).toThrow(TypeError)
+    expect(() => convertAll('length', NaN, 'm')).toThrow(TypeError)
   })
 })
 
