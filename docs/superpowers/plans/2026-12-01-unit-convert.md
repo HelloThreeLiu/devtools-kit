@@ -519,6 +519,20 @@ const input = ref('')
 const inputEl = ref(null)
 const from = ref(baseUnitOf('length'))
 
+/* 历史回填 / 直达指令带参：解析「数值 [单位]」，单位匹配则一并还原 */
+function applyInput(v) {
+  const s = String(v ?? '')
+  const p = parseHistInput(s, cat.value)
+  if (!p) {
+    input.value = s
+  } else {
+    input.value = String(p.value)
+    if (p.unitId) from.value = p.unitId
+  }
+  inputEl.value?.focus()
+}
+useReplay('unit-convert', applyInput)
+
 /* 每类记忆各自的上次源单位；切换类别保留输入数值（设计 §6） */
 const lastUnit = { length: baseUnitOf('length') }
 watch(from, (u) => {
@@ -552,10 +566,19 @@ function onRowClick(r) {
   inputEl.value?.focus()
 }
 
+/* 行内子元素（复制按钮）上的键盘事件不触发行反向 */
+function onRowKeydown(e, r) {
+  if (e.target !== e.currentTarget) return
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault()
+    onRowClick(r)
+  }
+}
+
 /* 历史记录（PRD 4.7.1）：输入串「数值 [单位符号]」，输出为基准单位换算摘要，停顿 1s 写入 */
 const histSource = computed(() => {
   const t = input.value.trim()
-  return t ? `${t} ${from.value}` : ''
+  return t ? `${t} ${unitOf(cat.value, from.value).symbol}` : ''
 })
 useHistRecorder('unit-convert', histSource, (v) => {
   const p = parseHistInput(v, cat.value)
@@ -570,20 +593,6 @@ useMainResult(() => {
   if (!rows.value.length) return null
   return { value: rows.value.map((r) => `${r.text} ${r.symbol}`).join('\n'), label: '全部换算结果' }
 })
-
-/* 历史回填 / 直达指令带参：解析「数值 [单位]」，单位匹配则一并还原 */
-function applyInput(v) {
-  const s = String(v ?? '')
-  const p = parseHistInput(s, cat.value)
-  if (!p) {
-    input.value = s
-  } else {
-    input.value = String(p.value)
-    if (p.unitId) from.value = p.unitId
-  }
-  inputEl.value?.focus()
-}
-useReplay('unit-convert', applyInput)
 
 onMounted(() => {
   const p = consumeEnterPayload()
@@ -640,12 +649,12 @@ onMounted(() => {
         v-for="r in rows"
         :key="r.id"
         class="kv kv--click"
+        :class="{ 'kv--src': r.isSource }"
         role="button"
         tabindex="0"
         :aria-label="`以 ${r.symbol} 为源单位反向换算`"
         @click="onRowClick(r)"
-        @keydown.enter.prevent="onRowClick(r)"
-        @keydown.space.prevent="onRowClick(r)"
+        @keydown="onRowKeydown($event, r)"
       >
         <span class="k">{{ unitLabel(r) }}</span>
         <span class="v">{{ r.text }}</span>
@@ -693,13 +702,18 @@ onMounted(() => {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
+
+/* 源单位行标注 */
+.kv--src .k {
+  color: var(--accent-text);
+}
 </style>
 ```
 
 - [ ] **Step 2: 校验 class 与静态检查**
 
 Run: `npm run audit`
-Expected: 全部通过（check-imports / check-payload-hooks / check-css-classes / check-match-regex 无缺失类名报错；`.unit-select` `.kv--click` 已在 scoped style 定义）。
+Expected: 全部通过（check-imports / check-payload-hooks / check-css-classes / check-match-regex 无缺失类名报错；`.unit-select` `.kv--click` `.kv--src` 已在 scoped style 定义）。
 
 - [ ] **Step 3: 提交**
 
@@ -1043,4 +1057,4 @@ git commit -m "docs: R2.9 单位换算标记已完成（引擎/UI/注册/文档�
 
 1. **Spec 覆盖**：§3 数据表（Task 1 全量数据 + 完整性测试）；§4 引擎 API（Task 1，含 parseHistInput）；§5 格式化（Task 1 formatResult + 阈值测试）；§6 UI（Task 2：类别记忆/行反向/双标准标注/历史/Ctrl+Enter/空态/等宽由 .kv .v 既有样式承接）；§7 注册（Task 3：icons/index.js/plugin.json/不做 regex 的理由落档）；§8 测试（Task 1 向量 + Task 2 冒烟 + Task 4 走查清单）；§9 文档（Task 4 四份 + Task 5 状态翻转）；§10 排期（迭代计划 W8 递补）。无缺口。
 2. **占位符扫描**：无 TBD/TODO；所有代码步骤给全文，文档步骤给精确 oldString/newString。
-3. **命名一致性**：`parseInput` / `convert` / `convertAll` / `formatResult` / `parseHistInput` / `UNIT_CATEGORIES` / `baseUnitOf` / `unitOf` 在 Task 1 定义与 Task 2 import 完全一致；组件内 `unitLabel` 单点定义复用；`kv--click`、`unit-select` 在 scoped style 定义，可通过 check-css-classes。
+3. **命名一致性**：`parseInput` / `convert` / `convertAll` / `formatResult` / `parseHistInput` / `UNIT_CATEGORIES` / `baseUnitOf` / `unitOf` 在 Task 1 定义与 Task 2 import 完全一致；组件内 `unitLabel` 单点定义复用；`kv--click`、`kv--src`、`unit-select` 在 scoped style 定义，可通过 check-css-classes。

@@ -27,6 +27,20 @@ const input = ref('')
 const inputEl = ref(null)
 const from = ref(baseUnitOf('length'))
 
+/* 历史回填 / 直达指令带参：解析「数值 [单位]」，单位匹配则一并还原 */
+function applyInput(v) {
+  const s = String(v ?? '')
+  const p = parseHistInput(s, cat.value)
+  if (!p) {
+    input.value = s
+  } else {
+    input.value = String(p.value)
+    if (p.unitId) from.value = p.unitId
+  }
+  inputEl.value?.focus()
+}
+useReplay('unit-convert', applyInput)
+
 /* 每类记忆各自的上次源单位；切换类别保留输入数值（设计 §6） */
 const lastUnit = { length: baseUnitOf('length') }
 watch(from, (u) => {
@@ -60,10 +74,19 @@ function onRowClick(r) {
   inputEl.value?.focus()
 }
 
+/* 行内子元素（复制按钮）上的键盘事件不触发行反向 */
+function onRowKeydown(e, r) {
+  if (e.target !== e.currentTarget) return
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault()
+    onRowClick(r)
+  }
+}
+
 /* 历史记录（PRD 4.7.1）：输入串「数值 [单位符号]」，输出为基准单位换算摘要，停顿 1s 写入 */
 const histSource = computed(() => {
   const t = input.value.trim()
-  return t ? `${t} ${from.value}` : ''
+  return t ? `${t} ${unitOf(cat.value, from.value).symbol}` : ''
 })
 useHistRecorder('unit-convert', histSource, (v) => {
   const p = parseHistInput(v, cat.value)
@@ -78,20 +101,6 @@ useMainResult(() => {
   if (!rows.value.length) return null
   return { value: rows.value.map((r) => `${r.text} ${r.symbol}`).join('\n'), label: '全部换算结果' }
 })
-
-/* 历史回填 / 直达指令带参：解析「数值 [单位]」，单位匹配则一并还原 */
-function applyInput(v) {
-  const s = String(v ?? '')
-  const p = parseHistInput(s, cat.value)
-  if (!p) {
-    input.value = s
-  } else {
-    input.value = String(p.value)
-    if (p.unitId) from.value = p.unitId
-  }
-  inputEl.value?.focus()
-}
-useReplay('unit-convert', applyInput)
 
 onMounted(() => {
   const p = consumeEnterPayload()
@@ -148,12 +157,12 @@ onMounted(() => {
         v-for="r in rows"
         :key="r.id"
         class="kv kv--click"
+        :class="{ 'kv--src': r.isSource }"
         role="button"
         tabindex="0"
         :aria-label="`以 ${r.symbol} 为源单位反向换算`"
         @click="onRowClick(r)"
-        @keydown.enter.prevent="onRowClick(r)"
-        @keydown.space.prevent="onRowClick(r)"
+        @keydown="onRowKeydown($event, r)"
       >
         <span class="k">{{ unitLabel(r) }}</span>
         <span class="v">{{ r.text }}</span>
@@ -200,5 +209,10 @@ onMounted(() => {
 .kv--click:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
+}
+
+/* 源单位行标注 */
+.kv--src .k {
+  color: var(--accent-text);
 }
 </style>
