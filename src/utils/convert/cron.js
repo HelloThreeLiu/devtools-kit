@@ -117,7 +117,7 @@ function parseItem(item, def, mode, pos) {
       if (!inRange(def, n)) fail(`${prefix}值 ${n} 超出范围（${def.min}–${def.max}）`)
       return { kind: 'special', specials: [{ type: 'nearest', n }] }
     }
-    if (/^[LW]/.test(item) && /[LW]/.test(item) && !/^\d+$/.test(item)) {
+    if (/^[LW]/.test(item) && !/^\d+$/.test(item)) {
       fail(`${prefix}无法识别的特殊项 «${item}»（日字段支持：L、L-n、LW、nW）`)
     }
   }
@@ -579,18 +579,22 @@ function timePartOf(f) {
   const secWild = !hasSec || sec.wildcard
   const min = f.minute
   const hour = f.hour
-  const padH = (v) => (hasSec ? pad2(v) : String(v)) // 时分补零（09:00），秒存在时全补零
+  const secIsZero = hasSec && !secWild && sec.values.length === 1 && sec.values[0] === 0
+  const secSingle0 = secWild || secIsZero
   const hm = (h, m, secVal) => {
     const base = `${pad2(h)}:${pad2(m)}`
     return secVal !== undefined && secVal !== 0 ? `${base}:${pad2(secVal)}` : base
   }
-  const secIsZero = hasSec && !secWild && sec.values.length === 1 && sec.values[0] === 0
-  const secSingle0 = secWild || secIsZero
 
   if (hasSec && !secWild && sec.kind === 'step' && min.values.length === 1 && min.values[0] === 0 && hour.values.length === 1 && hour.values[0] === 0) {
     return `每 ${stepOf(sec)} 秒`
   }
-  if (min.wildcard && hour.wildcard) return hasSec ? '每秒' : '每小时'
+  if (min.wildcard && hour.wildcard) {
+    /* 秒通配 = 每秒；秒单值 = 每小时第 N 秒（0 即每小时整点）；多值枚举（审查 I-1：不得误标「每秒」） */
+    if (secWild) return '每秒'
+    if (sec.values.length === 1) return sec.values[0] === 0 ? '每小时' : `每小时第 ${sec.values[0]} 秒`
+    return `每小时第 ${sec.values.join('、')} 秒`
+  }
   if (hour.wildcard && min.values.length === 1 && secSingle0) {
     return min.values[0] === 0 ? '每小时' : `每小时第 ${min.values[0]} 分`
   }
@@ -606,9 +610,10 @@ function timePartOf(f) {
     if (!secWild && sec.values.length === 1) return hm(hour.values[0], min.values[0], sec.values[0])
     return `${pad2(hour.values[0])}:${pad2(min.values[0])}:${sampleList(sec.values)}`
   }
-  const hourText = hour.wildcard ? '每小时' : hour.values.map(padH).join('、')
-  const minText = min.wildcard ? '每分' : `${min.values[0]} 分起`
-  return `${hourText} 点 ${minText}（集合混合，见字段解析表）`
+  /* 多值时 / 分兜底枚举（审查 M-1：不写「X 分起」误导方向性） */
+  const hourText = hour.wildcard ? '每小时' : hour.values.map(pad2).join('、')
+  const minText = min.wildcard ? '每分' : min.values.map(pad2).join('、')
+  return `${hourText} 点 ${minText} 分`
 }
 
 /**

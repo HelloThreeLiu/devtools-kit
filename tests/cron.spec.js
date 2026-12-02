@@ -454,6 +454,17 @@ describe('describeCron：中文描述', () => {
     expect(d('@hourly')).toBe('每小时')
   })
 
+  test('Quartz 秒字段单值 + 分/时通配：不得误标「每秒」（v1.2 审查 I-1）', () => {
+    expect(d('30 * * * * ?', { mode: 'quartz' })).toBe('每小时第 30 秒')
+    expect(d('0 * * * * ?', { mode: 'quartz' })).toBe('每小时')
+    expect(d('*/30 0 0 * * ?', { mode: 'quartz' })).toBe('每 30 秒')
+  })
+
+  test('兜底枚举文案（多值分钟不写「X 分起」）（v1.2 审查 M-1）', () => {
+    expect(d('0,30 9 * * *')).toBe('每天 09 点 00、30 分')
+    expect(d('0 */6 * * 1-5')).toBe('工作日 每 6 小时')
+  })
+
   test('解析失败透传空串（UI 由 error 分支负责）', () => {
     expect(describeCron({ ok: false, error: 'x' })).toBe('')
   })

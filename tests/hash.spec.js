@@ -147,6 +147,10 @@ describe('R1.3 randomString（随机字符串，crypto 熵源 + 拒绝采样）'
     expect(randomString(2, () => Uint8Array.from([250, 3, 251, 4]))).toBe('DE')
   })
 
+  test('注入源持续返回无效字节（空数组）→ 抛错而非死循环（v1.2 审查 M-2）', () => {
+    expect(() => randomString(16, () => new Uint8Array(0))).toThrow(/随机源/)
+  })
+
   test('连续生成不重复（真实熵源抽查 20 次）', () => {
     const set = new Set(Array.from({ length: 20 }, () => randomString(16)))
     expect(set.size).toBe(20)

@@ -58,7 +58,8 @@ export function randomString(len = 16, random = defaultRandom) {
   const n = Math.min(64, Math.max(1, Math.floor(Number.isFinite(num) ? num : 16)))
   const max = 256 - (256 % ALPHABET.length) // 248
   let out = ''
-  while (out.length < n) {
+  let guard = n * 8 + 64 // 保险丝：注入源持续返回无效字节（如空数组）时终止而非死循环（审查 M-2）
+  while (out.length < n && guard-- > 0) {
     const bytes = random((n - out.length) * 2)
     for (const b of bytes) {
       if (b >= max) continue
@@ -66,5 +67,6 @@ export function randomString(len = 16, random = defaultRandom) {
       if (out.length === n) break
     }
   }
+  if (out.length < n) throw new Error('随机源异常：持续返回无效字节，无法生成随机字符串')
   return out
 }

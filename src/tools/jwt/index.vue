@@ -22,11 +22,9 @@ const EXAMPLE = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW1vIiwiZXhwIjo0MTAyNDQ0ODAwfQ
 
 useReplay('jwt', (v) => (input.value = String(v ?? '')))
 
-/* 历史记录：解码成功停顿 1s 后记 payload 压缩 JSON（≤200 字符，卸载自动清理） */
-useHistRecorder('jwt', input, (v) => {
-  const r = decodeJwt(v)
-  return r.ok ? JSON.stringify(r.payload.obj).slice(0, 200) : null
-})
+/* 历史：Token 属敏感凭据（等同于会话凭证，泄露可被重放），默认不写入历史
+   （v1.2.0 审查 I-2，对齐 v1.1.1 加解密敏感材料不落盘口径；输出返回 null → 整条跳过） */
+useHistRecorder('jwt', input, () => null)
 
 /* Ctrl+Enter 复制主结果（PRD 4.2-2）：Payload 格式化 JSON（最常用复制物） */
 useMainResult(() =>
@@ -156,6 +154,6 @@ onMounted(() => {
   </div>
 
   <footer class="statusbar">
-    <span>仅解码展示，不校验签名（首版不验签）；全部本地计算，Token 不会上传</span>
+    <span>仅解码展示，不校验签名（首版不验签）；Token 属敏感凭据，不写入历史记录；全部本地计算，不会上传</span>
   </footer>
 </template>
