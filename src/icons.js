@@ -39,6 +39,7 @@ const ICONS = {
   lock: '<rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.2 10.5V7.2a3.8 3.8 0 0 1 7.6 0v3.3M12 14.2v2.4"/>',
   key: '<circle cx="7.8" cy="15.8" r="3.8"/><path d="M10.6 13L19.5 4.1M16 6.5l3.2 3.2M13.2 9.3l2.4 2.4"/>',
   ruler: '<path d="M3.2 16.4 16.4 3.2l4.4 4.4L7.6 20.8z"/><path d="m7.9 8.6 2 2M11.4 5.1l2 2M4.4 12.1l2 2"/>',
+  jwt: '<circle cx="4.5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19.5" cy="12" r="2"/><path d="M6.5 12h3.5M14 12h3.5"/>',
 }
 
 let spriteInjected = false

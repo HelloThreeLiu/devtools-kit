@@ -9,6 +9,7 @@ import Base32Tool from './base32/index.vue'
 import FileB64Tool from './file-b64/index.vue'
 import UrlCodecTool from './url-codec/index.vue'
 import JsonTool from './json/index.vue'
+import JwtTool from './jwt/index.vue'
 import RadixTool from './radix/index.vue'
 import UuidTool from './uuid/index.vue'
 import DateCalcTool from './date-calc/index.vue'
@@ -120,6 +121,18 @@ export const tools = [
     cmds: ['json', 'JSON格式化', 'json校验'],
     keywords: 'format 格式化 校验 压缩',
     component: JsonTool,
+  },
+  {
+    id: 'jwt',
+    code: 'jwt',
+    name: 'JWT 解码',
+    description: 'JWT header / payload 解码与声明解析（不验签）',
+    icon: 'jwt',
+    category: 'codec',
+    priority: 'P1',
+    cmds: ['JWT解码', 'jwt', 'JWT'],
+    keywords: 'token 令牌 解析 过期 exp iat nbf bearer',
+    component: JwtTool,
   },
   {
     id: 'radix',

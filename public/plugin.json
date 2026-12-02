@@ -75,6 +75,22 @@
       ]
     },
     {
+      "code": "jwt",
+      "description": "JWT 解码：header/payload 与声明解析（仅解码不验签）",
+      "cmds": [
+        "JWT解码",
+        "jwt",
+        "JWT",
+        {
+          "type": "regex",
+          "label": "JWT 解码",
+          "match": "/^eyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)?$/",
+          "minLength": 12,
+          "maxLength": 20000
+        }
+      ]
+    },
+    {
       "code": "radix",
       "description": "2/8/10/16 进制互转，大数安全",
       "cmds": ["进制转换", "进制", "hex转十进制"]

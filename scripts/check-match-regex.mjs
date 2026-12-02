@@ -23,6 +23,14 @@ const cases = {
     hit: ['#1E80FF', '#f00', '#1e80ff80', 'rgb(30,128,255)', 'rgba(30,128,255,0.5)', 'hsl(214,100%,56%)'],
     miss: ['hello', '#12345', 'rgb(a,b,c)', '214,100%,56%'],
   },
+  jwt: {
+    hit: [
+      'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig',
+      'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0',
+      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c',
+    ],
+    miss: ['eyJhbGciOiJIUzI1NiJ9', 'abc.def.ghi', 'hello world', '{}'],
+  },
 }
 
 let bad = 0
