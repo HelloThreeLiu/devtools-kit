@@ -11,8 +11,10 @@ import {
 } from '../src/utils/convert/unitConvert.js'
 
 describe('数据表完整性', () => {
-  test('六类齐全、类别内 id 不重复、每类恰有一个 factor=1 基准单位', () => {
-    expect(UNIT_CATEGORIES.map((c) => c.id)).toEqual(['length', 'area', 'weight', 'temperature', 'data', 'time'])
+  test('八类齐全、类别内 id 不重复、每类恰有一个 factor=1 基准单位', () => {
+    expect(UNIT_CATEGORIES.map((c) => c.id)).toEqual([
+      'length', 'area', 'weight', 'temperature', 'data', 'data-si', 'data-iec', 'time',
+    ])
     for (const c of UNIT_CATEGORIES) {
       const ids = c.units.map((x) => x.id)
       expect(new Set(ids).size).toBe(ids.length)
@@ -21,12 +23,20 @@ describe('数据表完整性', () => {
     }
   })
 
-  test('数据大小类含 SI / IEC / bit 三套且标注正确', () => {
+  test('数据大小三口径：常用 1024（默认，日常习惯）/ SI 1000 / IEC 严格（真机反馈反-4）', () => {
     const data = UNIT_CATEGORIES.find((c) => c.id === 'data')
-    expect(data.units.find((x) => x.id === 'kb').note).toBe('×1000')
-    expect(data.units.find((x) => x.id === 'kib').note).toBe('×1024')
-    expect(data.units.find((x) => x.id === 'mbit').note).toBe('bit 倍数')
-    expect(data.units).toHaveLength(13)
+    expect(data.segLabel).toBe('常用（1024）')
+    expect(data.units.find((x) => x.id === 'kb').note).toBe('×1024')
+    expect(data.units.find((x) => x.id === 'kbit').note).toBe('×1024')
+    expect(data.units).toHaveLength(9)
+    const si = UNIT_CATEGORIES.find((c) => c.id === 'data-si')
+    expect(si.segLabel).toBe('十进制（1000）')
+    expect(si.units.find((x) => x.id === 'kb').note).toBe('×1000')
+    expect(si.units).toHaveLength(9)
+    const iec = UNIT_CATEGORIES.find((c) => c.id === 'data-iec')
+    expect(iec.segLabel).toBe('IEC（1024 严格）')
+    expect(iec.units.find((x) => x.id === 'kib').note).toBe('×1024')
+    expect(iec.units).toHaveLength(6)
   })
 
   test('baseUnitOf / unitOf', () => {
@@ -36,7 +46,7 @@ describe('数据表完整性', () => {
     expect(baseUnitOf('area')).toBe('m2')
     expect(baseUnitOf('weight')).toBe('kg')
     expect(baseUnitOf('time')).toBe('s')
-    expect(unitOf('data', 'gib').symbol).toBe('GiB')
+    expect(unitOf('data-iec', 'gib').symbol).toBe('GiB')
     expect(() => baseUnitOf('speed')).toThrow(TypeError)
     expect(() => unitOf('length', 'xx')).toThrow(TypeError)
   })
@@ -87,13 +97,19 @@ describe('精确换算向量（定义精确值）', () => {
     expect(convert('weight', 1, 'lb', 'oz')).toBe(16)
   })
 
-  test('数据大小：双标准与 bit 倍数', () => {
-    expect(convert('data', 1, 'gib', 'b')).toBe(1073741824)
-    expect(convert('data', 1, 'gb', 'b')).toBe(1e9)
-    expect(convert('data', 1, 'bit', 'b')).toBe(0.125)
-    expect(convert('data', 1, 'mbit', 'b')).toBe(125000)
+  test('数据大小三口径换算（验收：常用口径 1 GB = 1024 MB）', () => {
+    // 常用（1024 进位，默认）：日常习惯
+    expect(convert('data', 1, 'gb', 'mb')).toBe(1024)
+    expect(convert('data', 1, 'gb', 'b')).toBe(1073741824)
+    expect(convert('data', 1, 'kbit', 'bit')).toBe(1024)
     expect(convert('data', 8, 'bit', 'b')).toBe(1)
-    expect(convert('data', 1, 'kib', 'kb')).toBeCloseTo(1.024, 12)
+    // 十进制（SI 1000）：硬盘标称 / 网络带宽
+    expect(convert('data-si', 1, 'gb', 'mb')).toBe(1000)
+    expect(convert('data-si', 1, 'gb', 'b')).toBe(1e9)
+    expect(convert('data-si', 1, 'kbit', 'bit')).toBe(1000)
+    // IEC 严格标注
+    expect(convert('data-iec', 1, 'gib', 'b')).toBe(1073741824)
+    expect(convert('data-iec', 1, 'gib', 'mib')).toBe(1024)
   })
 
   test('温度（仿射精确）', () => {
@@ -151,13 +167,17 @@ describe('convertAll', () => {
     expect([...vals].sort((a, b) => a - b)).toEqual(vals)
   })
 
-  test('数据大小双标准并存且值不同', () => {
-    const rows = convertAll('data', 1, 'b')
-    const kb = rows.find((r) => r.id === 'kb')
-    const kib = rows.find((r) => r.id === 'kib')
-    expect(kb.value).toBe(0.001)
-    expect(kib.value).toBeCloseTo(1 / 1024, 12)
-    expect(kb.value).not.toBe(kib.value)
+  test('数据大小各口径互不相同且含源单位行', () => {
+    // 常用口径：1 B → KB 为 1/1024（1024 进位）
+    const common = convertAll('data', 1, 'b')
+    expect(common.find((r) => r.id === 'kb').value).toBeCloseTo(1 / 1024, 12)
+    expect(common.find((r) => r.id === 'b').isSource).toBe(true)
+    // SI 口径：1 B → kB 为 1/1000（1000 进位）
+    const si = convertAll('data-si', 1, 'b')
+    expect(si.find((r) => r.id === 'kb').value).toBe(0.001)
+    // IEC 口径：1 B → KiB 为 1/1024
+    const iec = convertAll('data-iec', 1, 'b')
+    expect(iec.find((r) => r.id === 'kib').value).toBeCloseTo(1 / 1024, 12)
   })
 
   test('非法入参抛 TypeError', () => {
@@ -195,7 +215,7 @@ describe('parseHistInput（历史串「数值 [单位符号]」）', () => {
   test('数值 + 符号（符号或 id 均可）', () => {
     expect(parseHistInput('1 mi', 'length')).toEqual({ value: 1, unitId: 'mi' })
     expect(parseHistInput('-2.5 °C', 'temperature')).toEqual({ value: -2.5, unitId: 'c' })
-    expect(parseHistInput('1e3 GiB', 'data')).toEqual({ value: 1000, unitId: 'gib' })
+    expect(parseHistInput('1e3 GiB', 'data-iec')).toEqual({ value: 1000, unitId: 'gib' })
     expect(parseHistInput('3 m2', 'area')).toEqual({ value: 3, unitId: 'm2' })
   })
 

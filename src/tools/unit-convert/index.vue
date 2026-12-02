@@ -1,7 +1,7 @@
 <script setup>
 /**
  * 单位换算（PRD 4.6.2 / R2.9）
- * 六类单位：长度 / 面积 / 重量 / 温度 / 数据大小 / 时间
+ * 类别：长度 / 面积 / 重量 / 温度 / 数据大小（三口径：常用 1024 · 十进制 1000 · IEC 严格）/ 时间
  * 动线：类别页签 → 输入数值 + 源单位 → 实时列出全部单位换算结果，点击结果行反向换算
  */
 import { computed, onMounted, ref, watch } from 'vue'
@@ -26,6 +26,33 @@ const cat = ref('length')
 const input = ref('')
 const inputEl = ref(null)
 const from = ref(baseUnitOf('length'))
+
+/* 数据大小三口径（真机反馈反-4）：同一页签内 seg 切换，默认常用（1024，GB=1024MB 日常习惯） */
+const TAB_FAMILY = (id) => (id.startsWith('data') ? 'data' : id)
+const dataStandards = computed(() => UNIT_CATEGORIES.filter((c) => TAB_FAMILY(c.id) === 'data'))
+const tabs = computed(() => {
+  const out = []
+  const seen = new Set()
+  for (const c of UNIT_CATEGORIES) {
+    const fam = TAB_FAMILY(c.id)
+    if (seen.has(fam)) continue
+    seen.add(fam)
+    out.push(c)
+  }
+  return out
+})
+const tabId = computed(() => TAB_FAMILY(cat.value))
+const lastDataStd = ref('data')
+
+function setTab(id) {
+  cat.value = id === 'data' ? lastDataStd.value : id
+  inputEl.value?.focus()
+}
+
+function setDataStd(id) {
+  lastDataStd.value = id
+  cat.value = id
+}
 
 /* 历史回填 / 直达指令带参：解析「数值 [单位]」，单位匹配则一并还原 */
 function applyInput(v) {
@@ -62,7 +89,7 @@ const rows = computed(() => {
   }))
 })
 
-/** 源单位下拉项与结果行名称：符号 + 进制标注（数据大小双标准，设计 §3.5） */
+/** 源单位下拉项与结果行名称：符号 + 进制标注（数据大小三口径标注，反-4） */
 function unitLabel(x) {
   return `${x.name} ${x.symbol}${x.note ? `（${x.note}）` : ''}`
 }
@@ -111,10 +138,22 @@ onMounted(() => {
 
 <template>
   <div class="tool-body">
-    <div class="block">
+    <div class="block cat-controls">
       <div class="seg" role="group" aria-label="单位类别">
-        <button v-for="c in UNIT_CATEGORIES" :key="c.id" type="button" :aria-pressed="cat === c.id" @click="cat = c.id">
-          {{ c.name }}
+        <button v-for="t in tabs" :key="t.id" type="button" :aria-pressed="tabId === t.id" @click="setTab(t.id)">
+          {{ t.name }}
+        </button>
+      </div>
+      <div v-if="tabId === 'data'" class="seg" role="group" aria-label="数据大小进位口径">
+        <button
+          v-for="s in dataStandards"
+          :key="s.id"
+          type="button"
+          :aria-pressed="cat === s.id"
+          :title="s.id === 'data' ? '日常习惯（Windows 语义）：GB 与 MB 之间为 1024 进位' : s.id === 'data-si' ? '硬盘标称 / 网络带宽：GB 与 MB 之间为 1000 进位' : '严格二进制标注：KiB / MiB / GiB / TiB'"
+          @click="setDataStd(s.id)"
+        >
+          {{ s.segLabel }}
         </button>
       </div>
 
@@ -191,6 +230,11 @@ onMounted(() => {
 </template>
 
 <style scoped>
+/* 类别页签行与数据口径行：.block 无自带 gap，避免两行粘连（同 uuid 反-1） */
+.cat-controls {
+  gap: var(--sp-8);
+}
+
 /* 源单位下拉：复用 .input 外观，按内容收紧宽度 */
 .unit-select {
   flex: none;
