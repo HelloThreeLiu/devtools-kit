@@ -150,7 +150,7 @@ onMounted(() => {
           :key="s.id"
           type="button"
           :aria-pressed="cat === s.id"
-          :title="s.id === 'data' ? '日常习惯（Windows 语义）：GB 与 MB 之间为 1024 进位' : s.id === 'data-si' ? '硬盘标称 / 网络带宽：GB 与 MB 之间为 1000 进位' : '严格二进制标注：KiB / MiB / GiB / TiB'"
+          :title="s.id === 'data' ? '日常习惯：字节系（KB/MB/GB）1024 进位（GB=1024MB）；比特系（Kb/Mb/Gb）恒按网络/通信惯例 1000 进位' : s.id === 'data-si' ? '硬盘标称（SI）：全系 1000 进位' : '严格二进制标注：KiB / MiB / GiB / TiB'"
           @click="setDataStd(s.id)"
         >
           {{ s.segLabel }}

@@ -27,7 +27,7 @@ describe('数据表完整性', () => {
     const data = UNIT_CATEGORIES.find((c) => c.id === 'data')
     expect(data.segLabel).toBe('常用（1024）')
     expect(data.units.find((x) => x.id === 'kb').note).toBe('×1024')
-    expect(data.units.find((x) => x.id === 'kbit').note).toBe('×1024')
+    expect(data.units.find((x) => x.id === 'kbit').note).toBe('×1000')
     expect(data.units).toHaveLength(9)
     const si = UNIT_CATEGORIES.find((c) => c.id === 'data-si')
     expect(si.segLabel).toBe('十进制（1000）')
@@ -97,16 +97,19 @@ describe('精确换算向量（定义精确值）', () => {
     expect(convert('weight', 1, 'lb', 'oz')).toBe(16)
   })
 
-  test('数据大小三口径换算（验收：常用口径 1 GB = 1024 MB）', () => {
-    // 常用（1024 进位，默认）：日常习惯
+  test('数据大小三口径换算（验收：常用口径 1 GB = 1024 MB；比特系恒 1000）', () => {
+    // 常用（1024 进位，默认）：字节系按日常习惯
     expect(convert('data', 1, 'gb', 'mb')).toBe(1024)
     expect(convert('data', 1, 'gb', 'b')).toBe(1073741824)
-    expect(convert('data', 1, 'kbit', 'bit')).toBe(1024)
     expect(convert('data', 8, 'bit', 'b')).toBe(1)
-    // 十进制（SI 1000）：硬盘标称 / 网络带宽
+    // 比特系（Kb/Mb/Gb）恒为 ×1000：网络速率 / 通信惯例，不随口径变化（真机反馈反-5）
+    expect(convert('data', 1, 'kbit', 'bit')).toBe(1000)
+    expect(convert('data', 1, 'mbit', 'kbit')).toBe(1000)
+    expect(convert('data-si', 1, 'kbit', 'bit')).toBe(1000)
+    expect(convert('data', 1, 'kb', 'kbit')).toBe(8.192) // 1024 B = 8192 bit = 8.192 Kb
+    // 十进制（SI 1000）：硬盘标称
     expect(convert('data-si', 1, 'gb', 'mb')).toBe(1000)
     expect(convert('data-si', 1, 'gb', 'b')).toBe(1e9)
-    expect(convert('data-si', 1, 'kbit', 'bit')).toBe(1000)
     // IEC 严格标注
     expect(convert('data-iec', 1, 'gib', 'b')).toBe(1073741824)
     expect(convert('data-iec', 1, 'gib', 'mib')).toBe(1024)
