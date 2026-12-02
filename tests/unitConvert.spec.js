@@ -11,9 +11,9 @@ import {
 } from '../src/utils/convert/unitConvert.js'
 
 describe('数据表完整性', () => {
-  test('八类齐全、类别内 id 不重复、每类恰有一个 factor=1 基准单位', () => {
+  test('九类齐全、类别内 id 不重复、每类恰有一个 factor=1 基准单位', () => {
     expect(UNIT_CATEGORIES.map((c) => c.id)).toEqual([
-      'length', 'area', 'weight', 'temperature', 'data', 'data-si', 'data-iec', 'time',
+      'length', 'area', 'weight', 'temperature', 'data', 'data-si', 'data-iec', 'rate', 'time',
     ])
     for (const c of UNIT_CATEGORIES) {
       const ids = c.units.map((x) => x.id)
@@ -27,21 +27,38 @@ describe('数据表完整性', () => {
     const data = UNIT_CATEGORIES.find((c) => c.id === 'data')
     expect(data.segLabel).toBe('常用（1024）')
     expect(data.units.find((x) => x.id === 'kb').note).toBe('×1024')
-    expect(data.units.find((x) => x.id === 'kbit').note).toBe('×1000')
-    expect(data.units).toHaveLength(9)
+    expect(data.units).toHaveLength(6)
     const si = UNIT_CATEGORIES.find((c) => c.id === 'data-si')
     expect(si.segLabel).toBe('十进制（1000）')
     expect(si.units.find((x) => x.id === 'kb').note).toBe('×1000')
-    expect(si.units).toHaveLength(9)
+    expect(si.units).toHaveLength(6)
     const iec = UNIT_CATEGORIES.find((c) => c.id === 'data-iec')
     expect(iec.segLabel).toBe('IEC（1024 严格）')
     expect(iec.units.find((x) => x.id === 'kib').note).toBe('×1024')
     expect(iec.units).toHaveLength(6)
+    // 数据大小只保留 bit 基础单位，比特倍数（Kb/Mb/Gb）移入网络速率（真机反馈反-5 修订）
+    for (const id of ['data', 'data-si', 'data-iec']) {
+      expect(unitOf(id, 'bit').symbol).toBe('bit')
+      expect(() => unitOf(id, 'kbit')).toThrow(TypeError)
+    }
+  })
+
+  test('网络速率独立类别：全系 1000 进位（传输率惯例），比特/字节系以 8 bit = 1 B 衔接', () => {
+    const rate = UNIT_CATEGORIES.find((c) => c.id === 'rate')
+    expect(rate.name).toBe('网络速率')
+    expect(rate.units).toHaveLength(10)
+    expect(convert('rate', 1, 'mbps', 'bps')).toBe(1e6)
+    expect(convert('rate', 1, 'gbps', 'mbps')).toBe(1000)
+    // 经典场景：百兆宽带（100 Mb/s）的理论下载速度 12.5 MB/s
+    expect(convert('rate', 100, 'mbps', 'MBps')).toBe(12.5)
+    expect(convert('rate', 8, 'bps', 'Bps')).toBe(1)
+    expect(convert('rate', 1, 'MBps', 'kbps')).toBe(8000)
   })
 
   test('baseUnitOf / unitOf', () => {
     expect(baseUnitOf('length')).toBe('m')
     expect(baseUnitOf('data')).toBe('b')
+    expect(baseUnitOf('rate')).toBe('bps')
     expect(baseUnitOf('temperature')).toBe('c')
     expect(baseUnitOf('area')).toBe('m2')
     expect(baseUnitOf('weight')).toBe('kg')
@@ -97,16 +114,11 @@ describe('精确换算向量（定义精确值）', () => {
     expect(convert('weight', 1, 'lb', 'oz')).toBe(16)
   })
 
-  test('数据大小三口径换算（验收：常用口径 1 GB = 1024 MB；比特系恒 1000）', () => {
+  test('数据大小三口径换算（验收：常用口径 1 GB = 1024 MB）', () => {
     // 常用（1024 进位，默认）：字节系按日常习惯
     expect(convert('data', 1, 'gb', 'mb')).toBe(1024)
     expect(convert('data', 1, 'gb', 'b')).toBe(1073741824)
     expect(convert('data', 8, 'bit', 'b')).toBe(1)
-    // 比特系（Kb/Mb/Gb）恒为 ×1000：网络速率 / 通信惯例，不随口径变化（真机反馈反-5）
-    expect(convert('data', 1, 'kbit', 'bit')).toBe(1000)
-    expect(convert('data', 1, 'mbit', 'kbit')).toBe(1000)
-    expect(convert('data-si', 1, 'kbit', 'bit')).toBe(1000)
-    expect(convert('data', 1, 'kb', 'kbit')).toBe(8.192) // 1024 B = 8192 bit = 8.192 Kb
     // 十进制（SI 1000）：硬盘标称
     expect(convert('data-si', 1, 'gb', 'mb')).toBe(1000)
     expect(convert('data-si', 1, 'gb', 'b')).toBe(1e9)
@@ -139,6 +151,7 @@ describe('往返一致性', () => {
       ['weight', 0.123],
       ['temperature', -17.25],
       ['data', 987654321],
+      ['rate', 1000],
       ['time', 42],
     ]
     for (const [cat, v] of cases) {
