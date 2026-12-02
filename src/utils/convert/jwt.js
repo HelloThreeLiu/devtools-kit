@@ -57,7 +57,7 @@ export function timeClaimRows(payload, now = Date.now()) {
 /**
  * 声明表格：payload 全部顶层声明成行；时间声明附本地时间与状态。
  * 值序列化：字符串原样，其余压缩 JSON（对象 / 数组 / null / 布尔 / 数值）。
- * @returns {Array<{ key:string, value:string, time:string, status:string }>}
+ * @returns {Array<{ key:string, name:string, value:string, time:string, status:string }>}
  */
 export function claimRows(payload, now = Date.now()) {
   const times = new Map(timeClaimRows(payload, now).map((r) => [r.key, r]))
@@ -66,6 +66,7 @@ export function claimRows(payload, now = Date.now()) {
     const t = times.get(k)
     return {
       key: k,
+      name: t ? t.name : '',
       value: typeof v === 'string' ? v : JSON.stringify(v),
       time: t ? t.time : '',
       status: t ? t.status : '',
