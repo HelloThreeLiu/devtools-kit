@@ -368,3 +368,282 @@ export function parseCron(expr, { mode = 'vixie' } = {}) {
     throw e
   }
 }
+
+/* ============================================================
+   下次触发搜索（D7）：年 → 月 → 日 → 时间 四级回跳
+   ============================================================ */
+
+const lastDayOf = (y, m) => new Date(y, m, 0).getDate()
+const dowOf = (y, m, d) => new Date(y, m - 1, d).getDay()
+
+/** 每月最后一个工作日（周末前移：周六 → 周五，周日 → 周五） */
+function lastWeekdayOf(y, m) {
+  const ld = lastDayOf(y, m)
+  const w = dowOf(y, m, ld)
+  if (w === 6) return ld - 1
+  if (w === 0) return ld - 2
+  return ld
+}
+
+/** 最接近 n 日的工作日（月末不跨月：超出则向月内回移） */
+function nearestWeekdayOf(y, m, n) {
+  const w = dowOf(y, m, n)
+  if (w >= 1 && w <= 5) return n
+  if (w === 6) return n === 1 ? 3 : n - 1
+  const ld = lastDayOf(y, m)
+  return n === ld ? n - 2 : n + 1
+}
+
+/** 指定周几在月内最后一次出现的日期 */
+function lastDowOf(y, m, dow) {
+  const ld = lastDayOf(y, m)
+  return ld - ((dowOf(y, m, ld) - dow + 7) % 7)
+}
+
+/** 指定周几在月内第 nth 次出现的日期（超出月末返回 null） */
+function nthDowOf(y, m, dow, nth) {
+  const first = 1 + ((dow - dowOf(y, m, 1) + 7) % 7)
+  const d = first + (nth - 1) * 7
+  return d <= lastDayOf(y, m) ? d : null
+}
+
+/** 日字段是否命中（显式集合 ∪ 特殊项） */
+function domMatch(dom, y, m, d) {
+  if (dom.values.includes(d)) return true
+  if (!dom.specials.length) return false
+  return dom.specials.some((sp) => {
+    if (sp.type === 'L') return d === lastDayOf(y, m)
+    if (sp.type === 'lastOffset') return d === lastDayOf(y, m) - sp.n
+    if (sp.type === 'LW') return d === lastWeekdayOf(y, m)
+    if (sp.type === 'nearest') return d === nearestWeekdayOf(y, m, sp.n)
+    return false
+  })
+}
+
+/** 周字段是否命中（显式集合 ∪ nL / n#m） */
+function dowMatch(dow, y, m, d, dowI) {
+  if (dow.values.includes(dowI)) return true
+  if (!dow.specials.length) return false
+  return dow.specials.some((sp) => {
+    if (sp.type === 'lastDow') return dowI === sp.dow && d === lastDowOf(y, m, sp.dow)
+    if (sp.type === 'nthDow') return dowI === sp.dow && d === nthDowOf(y, m, sp.dow, sp.nth)
+    return false
+  })
+}
+
+/** 日匹配器：承载 D2 语义（标准 = 日/周同时受限取 OR；Quartz = AND） */
+function makeDayMatcher(parsed) {
+  const dom = parsed.byKey.dom
+  const dow = parsed.byKey.dow
+  const domRestricted = !dom.wildcard
+  const dowRestricted = !dow.wildcard
+  const both = domRestricted && dowRestricted
+  const isQuartz = parsed.mode === 'quartz'
+  return (y, m, d) => {
+    if (!both) {
+      if (domRestricted) return domMatch(dom, y, m, d)
+      if (dowRestricted) return dowMatch(dow, y, m, d, dowOf(y, m, d))
+      return true
+    }
+    const a = domMatch(dom, y, m, d)
+    const b = dowMatch(dow, y, m, d, dowOf(y, m, d))
+    return isQuartz ? a && b : a || b
+  }
+}
+
+/**
+ * 搜索下一次触发时间
+ * @param {object} parsed parseCron 的 ok 结果
+ * @param {number} now 当前时间戳（毫秒）；从 now + 1s 起算（恰好命中时不重复计当前时刻）
+ * @param {{ count?: number, horizonYears?: number }} [opts] 地平线默认 5 年
+ * @returns {{ items: Date[], exhausted: boolean }} exhausted = 地平线内未找满 count 个
+ */
+export function nextFires(parsed, now, { count = 5, horizonYears = 5 } = {}) {
+  if (!parsed || !parsed.ok) return { items: [], exhausted: true }
+  const f = parsed.byKey
+  const hasSec = parsed.layout.includes('second')
+
+  const sorted = (arr) => [...arr].sort((a, b) => a - b)
+  const secList = sorted(hasSec ? f.second.values : [0])
+  const minList = sorted(f.minute.values)
+  const hourList = sorted(f.hour.values)
+  const monList = sorted(f.month.values)
+  const yearSet = parsed.layout.includes('year') ? new Set(f.year.values) : null
+  const dayOk = makeDayMatcher(parsed)
+
+  let t = new Date(now + 1000)
+  t.setMilliseconds(0)
+  const horizon = new Date(t)
+  horizon.setFullYear(horizon.getFullYear() + horizonYears)
+
+  const items = []
+  let guard = 500000 // 死循环保险丝（正常最坏 ~2 万次日跳转）
+  while (items.length < count && guard-- > 0) {
+    if (t > horizon) break
+    const y = t.getFullYear()
+    if (yearSet && !yearSet.has(y)) {
+      const next = [...yearSet].find((v) => v > y)
+      if (next === undefined) break
+      t.setFullYear(next, 0, 1)
+      t.setHours(0, 0, 0, 0)
+      continue
+    }
+    const mo = t.getMonth() + 1
+    if (!monList.includes(mo)) {
+      const next = monList.find((v) => v > mo)
+      if (next !== undefined) t.setMonth(next - 1, 1)
+      else t.setFullYear(y + 1, 0, 1)
+      t.setHours(0, 0, 0, 0)
+      continue
+    }
+    const d = t.getDate()
+    if (!dayOk(y, mo, d)) {
+      t.setDate(d + 1)
+      t.setHours(0, 0, 0, 0)
+      continue
+    }
+    /* 日内时间扫描：时 → 分 → 秒 三层有序集合，首个 ≥ 当前时刻的组合 */
+    const h = t.getHours()
+    const mi = t.getMinutes()
+    const s = t.getSeconds()
+    let found = null
+    for (const hh of hourList) {
+      if (hh < h) continue
+      for (const mm of minList) {
+        if (hh === h && mm < mi) continue
+        for (const ss of secList) {
+          if (hh === h && mm === mi && ss < s) continue
+          found = new Date(y, mo - 1, d, hh, mm, ss)
+          break
+        }
+        if (found) break
+      }
+      if (found) break
+    }
+    if (!found) {
+      t.setDate(d + 1)
+      t.setHours(0, 0, 0, 0)
+      continue
+    }
+    items.push(found)
+    t = new Date(found.getTime() + 1000)
+  }
+  return { items, exhausted: items.length < count }
+}
+
+/* ============================================================
+   中文描述（D9）
+   ============================================================ */
+
+const pad2 = (n) => String(n).padStart(2, '0')
+const isContiguous = (values) => values.length > 1 && values.every((v, i) => i === 0 || v === values[i - 1] + 1)
+const stepOf = (field) => (field.values.length > 1 ? field.values[1] - field.values[0] : 1)
+
+function domPartOf(dom) {
+  if (dom.wildcard) return ''
+  if (dom.kind === 'step') return `每 ${stepOf(dom)} 天`
+  const texts = []
+  for (const sp of dom.specials) {
+    if (sp.type === 'L') texts.push('每月最后一天')
+    else if (sp.type === 'lastOffset') texts.push(`每月最后一天前 ${sp.n} 天`)
+    else if (sp.type === 'LW') texts.push('每月最后一个工作日')
+    else if (sp.type === 'nearest') texts.push(`每月最接近 ${sp.n} 日的工作日`)
+  }
+  if (dom.values.length) {
+    if (isContiguous(dom.values)) texts.push(`每月 ${dom.values[0]} 至 ${dom.values[dom.values.length - 1]} 日`)
+    else texts.push(`每月 ${dom.values.map((v) => `${v} 日`).join('、')}`)
+  }
+  return texts.join('、')
+}
+
+function dowPartOf(dow) {
+  if (dow.wildcard) return ''
+  const texts = []
+  for (const sp of dow.specials) {
+    if (sp.type === 'lastDow') texts.push(`每月最后一个${DOW_INTERNAL_NAMES[sp.dow]}`)
+    else if (sp.type === 'nthDow') texts.push(`每月第 ${sp.nth} 个${DOW_INTERNAL_NAMES[sp.dow]}`)
+  }
+  if (dow.values.length) {
+    if (dow.values.join(',') === '1,2,3,4,5') texts.push('工作日')
+    else if (dow.values.join(',') === '0,6') texts.push('周末')
+    else if (isContiguous(dow.values)) texts.push(`${DOW_INTERNAL_NAMES[dow.values[0]]}至${DOW_INTERNAL_NAMES[dow.values[dow.values.length - 1]]}`)
+    else if (dow.values.length === 1) texts.push(`每${DOW_INTERNAL_NAMES[dow.values[0]]}`)
+    else texts.push(dow.values.map((v) => `每${DOW_INTERNAL_NAMES[v]}`).join('、'))
+  }
+  return texts.join('、')
+}
+
+function timePartOf(f) {
+  const hasSec = !!f.second
+  const sec = hasSec ? f.second : null
+  const secWild = !hasSec || sec.wildcard
+  const min = f.minute
+  const hour = f.hour
+  const padH = (v) => (hasSec ? pad2(v) : String(v)) // 时分补零（09:00），秒存在时全补零
+  const hm = (h, m, secVal) => {
+    const base = `${pad2(h)}:${pad2(m)}`
+    return secVal !== undefined && secVal !== 0 ? `${base}:${pad2(secVal)}` : base
+  }
+  const secIsZero = hasSec && !secWild && sec.values.length === 1 && sec.values[0] === 0
+  const secSingle0 = secWild || secIsZero
+
+  if (hasSec && !secWild && sec.kind === 'step' && min.values.length === 1 && min.values[0] === 0 && hour.values.length === 1 && hour.values[0] === 0) {
+    return `每 ${stepOf(sec)} 秒`
+  }
+  if (min.wildcard && hour.wildcard) return hasSec ? '每秒' : '每小时'
+  if (hour.wildcard && min.values.length === 1 && secSingle0) {
+    return min.values[0] === 0 ? '每小时' : `每小时第 ${min.values[0]} 分`
+  }
+  if (min.kind === 'step' && hour.wildcard && secSingle0) {
+    return min.values[0] === 0 ? `每 ${stepOf(min)} 分钟` : `每 ${stepOf(min)} 分钟（自第 ${min.values[0]} 分起）`
+  }
+  if (hour.kind === 'step' && min.values.length === 1 && min.values[0] === 0 && secSingle0) {
+    return hour.values[0] === 0 ? `每 ${stepOf(hour)} 小时` : `每 ${stepOf(hour)} 小时（自 ${hour.values[0]} 时起）`
+  }
+  if (hour.values.length === 1 && min.values.length === 1) {
+    if (!hasSec) return `${pad2(hour.values[0])}:${pad2(min.values[0])}`
+    if (secWild) return hm(hour.values[0], min.values[0], 0)
+    if (!secWild && sec.values.length === 1) return hm(hour.values[0], min.values[0], sec.values[0])
+    return `${pad2(hour.values[0])}:${pad2(min.values[0])}:${sampleList(sec.values)}`
+  }
+  const hourText = hour.wildcard ? '每小时' : hour.values.map(padH).join('、')
+  const minText = min.wildcard ? '每分' : `${min.values[0]} 分起`
+  return `${hourText} 点 ${minText}（集合混合，见字段解析表）`
+}
+
+/**
+ * 生成中文描述（模板：[年] [月]的[日/周] [时间]；周 1–5 特判「工作日」、{0,6} 特判「周末」）
+ * 解析失败返回空串（UI 由 error 分支负责展示）。
+ */
+export function describeCron(parsed) {
+  if (!parsed || !parsed.ok) return ''
+  const f = parsed.byKey
+  const domP = domPartOf(f.dom)
+  const dowP = dowPartOf(f.dow)
+  const both = !f.dom.wildcard && !f.dow.wildcard
+  let dayPart
+  if (domP && dowP) dayPart = `${domP}${parsed.mode === 'quartz' ? '且' : '或'}${dowP}`
+  else dayPart = domP || dowP || '每天'
+
+  let monthPart = ''
+  const mon = f.month
+  if (!mon.wildcard) {
+    /* 单月 + 单日（无周限制）合并为「每年 M 月 D 日」 */
+    if (mon.values.length === 1 && f.dom.values.length === 1 && !f.dom.specials.length && !dowP) {
+      dayPart = `每年 ${mon.values[0]} 月 ${f.dom.values[0]} 日`
+    } else if (mon.kind === 'step') {
+      monthPart = `每 ${stepOf(mon)} 个月`
+    } else {
+      monthPart = `${mon.values.map((v) => `${v} 月`).join('、')}的`
+    }
+  }
+
+  const yearPart = parsed.layout.includes('year') && !f.year.wildcard
+    ? `${f.year.values.join('、')} 年`
+    : ''
+
+  const timePart = timePartOf(f)
+  /* 纯频率时间词（每秒 / 每小时 / 每 N 分钟…）与「每天」语义重复，去重 */
+  if (dayPart === '每天' && timePart.startsWith('每')) dayPart = ''
+  return [yearPart, `${monthPart}${dayPart}`, timePart].filter(Boolean).join(' ').trim()
+}
