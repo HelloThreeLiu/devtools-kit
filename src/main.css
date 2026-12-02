@@ -677,9 +677,12 @@ a { color: inherit; text-decoration: none; }
 .block--fill { flex: 1; }
 
 /* 区块不参与 flex 压缩（W4 真机反馈：min-height:0 使窗口不足时区块被压到内容以下，
-   输入框/结果区互相叠压——file-b64 与 AES 解密区均为此类）。内容超出窗口时
-   由 .tool-body 的 overflow-y:auto 自然滚动；.block--fill 仍通过 flex:1 填充剩余空间 */
-.tool-body > .block {
+   输入框/结果区互相叠压——file-b64 与 AES 解密区均为此类）。v1.2 真机反馈补充：Cron / JWT
+等多面板工具以 .panel 作为直接子元素，同样被压缩且 .panel overflow:hidden 直接裁掉内容行——
+一并纳入保护。内容超出窗口时由 .tool-body 的 overflow-y:auto 自然滚动；
+.block--fill 仍通过 flex:1 填充剩余空间 */
+.tool-body > .block,
+.tool-body > .panel {
   flex-shrink: 0;
 }
 

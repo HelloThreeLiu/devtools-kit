@@ -162,7 +162,9 @@ onMounted(() => {
 
     <div v-else-if="!input" class="panel">
       <div class="panel-empty">
-        输入 Cron 表达式：自动识别 5 段（标准）或 6/7 段（Quartz）布局，输出逐字段解析、中文描述与未来 5 次触发时间。
+        输入 Cron 表达式后自动解析：逐字段解读、中文描述与未来 5 次触发时间。
+        布局按段数自动识别（5 段 = 标准；6/7 段 = Quartz 含秒）；右上角模式页签切换语义——
+        标准（日/周取 OR，周编号 0–7）与 Quartz（取 AND，支持 ? 与 L/W/#，周编号 1–7 且 1 = 周日）。
         <div class="examples">
           <button v-for="e in EXAMPLES" :key="e.expr" type="button" class="example" @click="applyExample(e)">
             {{ e.expr }}

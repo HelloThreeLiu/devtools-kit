@@ -292,11 +292,12 @@ function buildFieldText(def, kind, item, values, specials, wildcardSpec) {
  * 解析 cron 表达式
  * @param {string} expr 表达式（5 / 6 / 7 段或 @ 别名）
  * @param {{ mode?: 'vixie'|'quartz' }} [opts] 默认 vixie（标准）语义
- * @returns {{ ok:false, error:string } | { ok:true, mode, layout:string[], fields:object[], byKey:object }}
+ * @returns {{ ok:false, empty:true } | { ok:false, error:string } | { ok:true, mode, layout:string[], fields:object[], byKey:object }}
  */
 export function parseCron(expr, { mode = 'vixie' } = {}) {
   try {
     const raw = String(expr ?? '').trim()
+    if (!raw) return { ok: false, empty: true } // 空输入走空态引导而非「段数不合法」报错（真机反馈）
     let body = raw
     if (body.startsWith('@')) {
       const key = body.toLowerCase()
@@ -307,8 +308,7 @@ export function parseCron(expr, { mode = 'vixie' } = {}) {
     const parts = body.split(/\s+/).filter((p) => p.length)
     const layout = LAYOUTS[parts.length]
     if (!layout) {
-      const n = body.trim() ? parts.length : 0
-      fail(`段数不合法：标准 cron 为 5 段（分 时 日 月 周），Quartz 为 6–7 段（秒 分 时 日 月 周 [年]），当前 ${n} 段`)
+      fail(`段数不合法：标准 cron 为 5 段（分 时 日 月 周），Quartz 为 6–7 段（秒 分 时 日 月 周 [年]），当前 ${parts.length} 段`)
     }
 
     /* 标准模式下出现 ? 直接提示切换（? 属 Quartz 语法） */

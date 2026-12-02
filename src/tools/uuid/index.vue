@@ -80,7 +80,7 @@ function onCopyRow(u, i) {
 
 <template>
   <div class="tool-body">
-    <div class="block">
+    <div class="block uuid-controls">
       <div class="field-row">
         <div class="seg" role="group" aria-label="版本">
           <button
@@ -167,3 +167,10 @@ function onCopyRow(u, i) {
     </div>
   </div>
 </template>
+
+<style scoped>
+/* 版本行 / 格式行垂直间距：.block 无自带 gap，两行控件会粘连（真机反馈） */
+.uuid-controls {
+  gap: var(--sp-10);
+}
+</style>

@@ -130,11 +130,12 @@ describe('parseCron：别名（Vixie @）', () => {
 describe('parseCron：报错带字段位置（验收）', () => {
   const bad = (expr, mode) => parseCron(expr, mode ? { mode } : undefined)
 
-  test('段数不合法（3 段 / 8 段 / 空串）', () => {
+  test('段数不合法（3 段 / 8 段）；空串走空态而非报错（真机反馈）', () => {
     expect(bad('* * *').error).toContain('段数')
     expect(bad('* * *').error).toContain('3 段')
     expect(bad('* * * * * * * *').error).toContain('8 段')
-    expect(bad('').error).toContain('段数')
+    expect(bad('')).toEqual({ ok: false, empty: true })
+    expect(bad('   ')).toEqual({ ok: false, empty: true })
   })
 
   test('分钟 61：指出第 1 字段与范围 0–59', () => {
