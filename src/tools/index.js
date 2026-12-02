@@ -13,6 +13,7 @@ import JwtTool from './jwt/index.vue'
 import RadixTool from './radix/index.vue'
 import UuidTool from './uuid/index.vue'
 import DateCalcTool from './date-calc/index.vue'
+import CronTool from './cron/index.vue'
 import HashTool from './hash/index.vue'
 import AesTool from './aes/index.vue'
 import RsaTool from './rsa/index.vue'
@@ -217,6 +218,18 @@ export const tools = [
     cmds: ['日期换算', '农历', '日期计算', 'datecalc'],
     keywords: '时间日期 农历 星期 天数差 lunar iso 周',
     component: DateCalcTool,
+  },
+  {
+    id: 'cron',
+    code: 'cron',
+    name: 'Cron 解析',
+    description: 'Cron / Quartz 表达式解析、中文描述与未来触发时间',
+    icon: 'cron',
+    category: 'datetime',
+    priority: 'P1',
+    cmds: ['cron', 'Cron解析', 'crontab', '定时任务'],
+    keywords: '定时 调度 表达式 quartz 周期 计划任务 下次执行',
+    component: CronTool,
   },
   {
     id: 'uuid',

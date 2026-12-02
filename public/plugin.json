@@ -96,6 +96,11 @@
       "cmds": ["进制转换", "进制", "hex转十进制"]
     },
     {
+      "code": "cron",
+      "description": "Cron / Quartz 表达式解析：逐字段解读、中文描述、未来触发时间",
+      "cmds": ["cron", "Cron解析", "crontab", "定时任务"]
+    },
+    {
       "code": "uuid",
       "description": "UUID v4 批量生成",
       "cmds": [
