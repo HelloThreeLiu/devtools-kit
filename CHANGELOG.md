@@ -33,6 +33,11 @@
 
 ### 增强
 
+- UUID / ULID 生成增强（R2.1）：版本选择新增 UUID v7（RFC 9562，48bit 毫秒时间戳 +
+  ver 7 + rand_a + variant + rand_b，时间字段与生成时刻一致）与 ULID（Crockford Base32
+  26 字符，48bit 时间戳 + 80bit 随机），并提供同毫秒 Monotonic 递增选项（80bit 随机位
+  +1、溢出进位时间、新毫秒重抽）；批量 1–100 与格式切换沿用现状，ULID 恒大写（格式页签
+  置灰）；新增 `ulid` 直达词；全部纯本地零依赖（80bit 递增用 BigInt）。
 - 哈希计算增强（R1.3）：新增 MD5 16 位输出（取标准 32 位第 9–24 字符，
   123456 → `49ba59abbe56e057`）；可选 Salt 前缀 / 后缀拼接，UI 实时明示拼接规则，
   作用于全部算法（摘要 = hash(salt ∥ 文本) 或 hash(文本 ∥ salt)）；
