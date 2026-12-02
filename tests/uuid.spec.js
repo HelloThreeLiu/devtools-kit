@@ -215,10 +215,15 @@ describe('generateBatch（v4 / v7 / ULID 统一入口，D6）', () => {
     expect(a.every((u) => u === u.toUpperCase())).toBe(true)
   })
 
-  test('ULID 批量：Monotonic 下固定时间 100 个唯一', () => {
-    const list = generateBatch(100, 'ulid', 'standard', { now: () => 1000, random: () => new Uint8Array(10) })
+  test('ULID 批量：Monotonic 开启时固定时间 100 个唯一', () => {
+    const list = generateBatch(100, 'ulid', 'standard', { now: () => 1000, random: () => new Uint8Array(10), monotonic: true })
     expect(new Set(list).size).toBe(100)
     list.forEach((u) => expect(u).toMatch(ULID_RE))
+  })
+
+  test('ULID 批量：Monotonic 关闭时逐个独立随机（真实熵源唯一）', () => {
+    const list = generateBatch(100, 'ulid')
+    expect(new Set(list).size).toBe(100)
   })
 
   test('数量越界收敛 1–100（v7）', () => {

@@ -234,13 +234,13 @@ export const tools = [
   {
     id: 'uuid',
     code: 'uuid',
-    name: 'UUID 生成',
-    description: 'UUID v4 批量生成，多种格式',
+    name: 'UUID / ULID 生成',
+    description: 'UUID v4 / v7 与 ULID 批量生成，多种格式',
     icon: 'uuid',
     category: 'text',
     priority: 'P0',
-    cmds: ['uuid', 'UUID生成', 'guid'],
-    keywords: 'guid 标识 生成 v4',
+    cmds: ['uuid', 'UUID生成', 'guid', 'ulid'],
+    keywords: 'guid 标识 生成 v4 v7 ulid monotonic 递增',
     component: UuidTool,
   },
   {

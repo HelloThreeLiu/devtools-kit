@@ -102,11 +102,12 @@
     },
     {
       "code": "uuid",
-      "description": "UUID v4 批量生成",
+      "description": "UUID v4 / v7 与 ULID 批量生成",
       "cmds": [
         "uuid",
         "UUID生成",
         "guid",
+        "ulid",
         {
           "type": "regex",
           "label": "UUID 校验",

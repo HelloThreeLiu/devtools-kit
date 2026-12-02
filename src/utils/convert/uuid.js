@@ -152,15 +152,19 @@ export function monotonicUlid(random = defaultRandom, now = Date.now) {
  * @param {number} count
  * @param {'v4'|'v7'|'ulid'} [version]
  * @param {'standard'|'none'|'upper'} [format]
- * @param {{ random?: (len:number) => Uint8Array, now?: (() => number)|number }} [opts]
+ * @param {{ random?: (len:number) => Uint8Array, now?: (() => number)|number, monotonic?: boolean }} [opts]
+ *        monotonic 仅作用于 ULID：批内同毫秒严格递增（默认关，逐个独立随机）
  */
-export function generateBatch(count, version = 'v4', format = 'standard', { random, now } = {}) {
+export function generateBatch(count, version = 'v4', format = 'standard', { random, now, monotonic = false } = {}) {
   const n = Math.min(100, Math.max(1, Math.floor(Number(count) || 1)))
   const rnd = random ?? defaultRandom
   const nowFn = typeof now === 'function' ? now : () => Number(now ?? Date.now())
   if (version === 'ulid') {
-    const next = monotonicUlid(rnd, nowFn)
-    return Array.from({ length: n }, () => next())
+    if (monotonic) {
+      const next = monotonicUlid(rnd, nowFn)
+      return Array.from({ length: n }, () => next())
+    }
+    return Array.from({ length: n }, () => ulid(nowFn(), rnd))
   }
   return Array.from({ length: n }, () => {
     const u = version === 'v7' ? uuidV7(nowFn(), rnd) : uuidV4(rnd)
