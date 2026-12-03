@@ -8,8 +8,8 @@
 ## 预览
 
 <p align="center">
-  <img src="assets/Snipaste_2026-11-28_16-23-12.png" alt="暗色模式" width="49%" />
-  <img src="assets/Snipaste_2026-11-28_16-23-28.png" alt="亮色模式" width="49%" />
+  <img src="assets/Snipaste_2026-12-03_16-02-22.png" alt="暗色模式" width="49%" />
+  <img src="assets/Snipaste_2026-12-03_16-02-09.png" alt="亮色模式" width="49%" />
 </p>
 <p align="center"><sub>暗色模式（跟随系统 / 手动切换） · 亮色模式 · 主界面按分类页签组织 21 个工具（编解码 / 加解密 / 时间日期 / 文本生成 / 设计辅助）</sub></p>
 
