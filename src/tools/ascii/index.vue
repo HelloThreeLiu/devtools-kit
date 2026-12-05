@@ -84,7 +84,7 @@ useHistRecorder('ascii', input, (v) => {
         <label for="asciiCodes" class="grow" style="font-size: var(--fs-12); color: var(--muted)">码点序列（十进制 / 0x 十六进制 / h 后缀，空白逗号分号分隔）</label>
       </div>
       <input id="asciiCodes" v-model="codesInput" class="input" style="height: 32px; padding: 0 10px" type="text" spellcheck="false" />
-      <div v-if="codesError" class="field-row" style="color: var(--danger, #e5484d); font-size: var(--fs-12)">{{ codesError }}</div>
+      <div v-if="codesError" class="alert" role="alert">{{ codesError }}</div>
     </div>
 
     <div class="block block--fill">
