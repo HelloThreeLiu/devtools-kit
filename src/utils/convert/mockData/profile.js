@@ -70,3 +70,12 @@ export function generateProfiles(count, { rng = createDefaultRng(), now } = {}) 
   }
   return out
 }
+
+/**
+ * 生成单条档案（键契约护栏用）：与 genProfile 同键同序，值为确定性样例。
+ * exporters PROFILE_KEYS / Task 3 护栏测试消费；勿用于业务生成。
+ */
+export function genProfileForKeys(rng) {
+  const p = genProfile(rng)
+  return p
+}

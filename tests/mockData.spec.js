@@ -8,7 +8,7 @@ import {
 } from '../src/utils/convert/mockData/civic.js'
 import { compressV6, genIpv4, genIpv6, v4SpecialClass } from '../src/utils/convert/mockData/network.js'
 import { bankOf, genBankCard, genCompany, genPlate, luhnCheck, luhnCheckDigit } from '../src/utils/convert/mockData/commerce.js'
-import { ageFromBirth, genProfile, generateProfiles } from '../src/utils/convert/mockData/profile.js'
+import { ageFromBirth, genProfile, genProfileForKeys, generateProfiles } from '../src/utils/convert/mockData/profile.js'
 import { MUNICIPALITIES, PROVINCES } from '../src/utils/convert/mockData/data/regions.js'
 import { PHONE_PREFIXES } from '../src/utils/convert/mockData/data/phones.js'
 import { BANK_BINS } from '../src/utils/convert/mockData/data/banks.js'
@@ -633,5 +633,13 @@ describe('mockData W12 补强', () => {
     priv.forEach((ip) => expect(v4SpecialClass(ip.split('.').map(Number))).not.toBe('reserved'))
     const off = generateMock('phone', 100, { rng: rngOf(12), unique: false })
     expect(off.length).toBe(100)
+  })
+
+  test('PROFILE_KEYS 护栏：genProfile 返回键与导出 CSV 表头逐键一致（漂移即响亮失败）', () => {
+    const p = genProfileForKeys(rngOf(21))
+    expect(Object.keys(p)).toEqual([
+      'name', 'gender', 'birth', 'age', 'phone', 'email',
+      'username', 'idCard', 'address', 'company', 'bankCard',
+    ])
   })
 })
