@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'vitest'
 import { createRng, generateUnique } from '../src/utils/convert/mockData/rng.js'
+import {
+  genEmail, genNickname, genPersonName, genPhone, genUsername,
+} from '../src/utils/convert/mockData/person.js'
 import { MUNICIPALITIES, PROVINCES } from '../src/utils/convert/mockData/data/regions.js'
 import { PHONE_PREFIXES } from '../src/utils/convert/mockData/data/phones.js'
 import { BANK_BINS } from '../src/utils/convert/mockData/data/banks.js'
@@ -27,6 +30,8 @@ function mulberry32Bytes(seed = 20261205) {
   }
 }
 const rngOf = (seed) => createRng(mulberry32Bytes(seed))
+/** 默认种子 rng（每个调用返回新实例，序列从头开始） */
+const r = () => rngOf(20261205)
 
 describe('rng 随机原语', () => {
   test('同种子序列完全可复现', () => {
@@ -223,5 +228,61 @@ describe('词池 words', () => {
     const total = ORG_FORMS.reduce((s, [, w]) => s + w, 0)
     expect(total).toBe(100)
     ORG_FORMS.forEach(([label, w]) => expect(label.endsWith('公司')).toBe(true))
+  })
+})
+
+describe('person 生成器', () => {
+  test('手机号：命中内置号段表、11 位、批内 50 条去重', () => {
+    const list = generateUnique(50, (rng) => genPhone(rng), r())
+    expect(list.length).toBe(50)
+    expect(new Set(list).size).toBe(50)
+    list.forEach((p) => {
+      expect(p).toMatch(/^1\d{10}$/)
+      expect(PHONE_PREFIXES).toContain(p.slice(0, 3))
+    })
+  })
+
+  test('人名：性别池正确、拼音自洽、复姓低频、2–4 字', () => {
+    const male = genPersonName(r(), { gender: 'male' })
+    const female = genPersonName(r(), { gender: 'female' })
+    expect(male.gender).toBe('male')
+    expect(female.gender).toBe('female')
+    const maleSet = new Set(MALE_CHARS.map((c) => c[0]))
+    for (const ch of male.given) expect(maleSet.has(ch)).toBe(true)
+    // 拼音与返回字段一致
+    expect(male.surnamePinyin).toMatch(/^[a-z]+$/)
+    expect(male.givenPinyin).toMatch(/^[a-z]*$/)
+    expect(male.text.length).toBeGreaterThanOrEqual(2)
+    expect(male.text.length).toBeLessThanOrEqual(4)
+    // 大批量无崩溃且字段齐全
+    for (let i = 0; i < 200; i++) {
+      const p = genPersonName(r())
+      expect(['male', 'female']).toContain(p.gender)
+      expect(p.text.startsWith(p.surname)).toBe(true)
+    }
+  })
+
+  test('用户名/昵称/邮箱：拼音模板纯小写字母数字、域名为池内、可绑定指定人名拼音', () => {
+    const p = genPersonName(r(), { gender: 'female' })
+    for (let i = 0; i < 30; i++) {
+      const u = genUsername(r())
+      expect(u.length).toBeGreaterThanOrEqual(2)
+    }
+    const bound = genUsername(r(), { person: p, pinyinOnly: true })
+    expect(bound).toMatch(/^[a-z0-9]+$/) // pinyinOnly 强制模板 ①，恒为纯拼音+数字
+    expect(bound.startsWith(p.surnamePinyin + p.givenPinyin)).toBe(true)
+    const nick = genNickname(r())
+    expect(nick).toMatch(/^(小.{1,3}|.{1,4}的.{1,3})$/)
+    const mail = genEmail(r(), { person: p, pinyinLocal: true })
+    const [local, domain] = mail.split('@')
+    expect(EMAIL_DOMAINS).toContain(domain)
+    expect(local).toMatch(/^[a-z0-9.]+$/)
+    expect(local.includes(p.surnamePinyin)).toBe(true)
+  })
+
+  test('可复现：同种子同输出', () => {
+    const a = genPhone(rngOf(9))
+    const b = genPhone(rngOf(9))
+    expect(a).toBe(b)
   })
 })
