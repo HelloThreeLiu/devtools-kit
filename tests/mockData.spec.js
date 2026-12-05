@@ -4,6 +4,12 @@ import { MUNICIPALITIES, PROVINCES } from '../src/utils/convert/mockData/data/re
 import { PHONE_PREFIXES } from '../src/utils/convert/mockData/data/phones.js'
 import { BANK_BINS } from '../src/utils/convert/mockData/data/banks.js'
 import { PLATE_SERIAL_CHARS, PROVINCE_PLATES } from '../src/utils/convert/mockData/data/plates.js'
+import {
+  COMMUNITY_PREFIX, COMMUNITY_SUFFIX, COMPOUND_SURNAMES, COMPANY_FONTS,
+  COMPANY_INDUSTRIES, EMAIL_DOMAINS, FEMALE_CHARS, MALE_CHARS, NICK_ADJ,
+  NICK_NOUN, ORG_FORMS, ROADS, SURNAME_LIST, SURNAME_WEIGHT, WORDS,
+  givenPinyinOf,
+} from '../src/utils/convert/mockData/data/words.js'
 
 /** mulberry32 种子化字节源（可复现），参照 uuid.spec.js seqRandom 注入模式 */
 function mulberry32Bytes(seed = 20261205) {
@@ -164,5 +170,58 @@ describe('号段 / BIN / 车牌数据表', () => {
     expect(PLATE_SERIAL_CHARS).not.toContain('I')
     expect(PLATE_SERIAL_CHARS).not.toContain('O')
     expect(PLATE_SERIAL_CHARS.length).toBe(34)
+  })
+})
+
+describe('词池 words', () => {
+  test('姓氏表：100 项 [字, 拼音]，权重分层 10/6/3/1', () => {
+    expect(SURNAME_LIST.length).toBe(100)
+    const chars = SURNAME_LIST.map((s) => s[0])
+    expect(new Set(chars).size).toBe(100)
+    SURNAME_LIST.forEach(([c, py]) => {
+      expect(c).toMatch(/^[\u4e00-\u9fa5]{1}$/)
+      expect(py).toMatch(/^[a-z]+$/)
+    })
+    expect(SURNAME_WEIGHT(0)).toBe(10)
+    expect(SURNAME_WEIGHT(9)).toBe(10)
+    expect(SURNAME_WEIGHT(10)).toBe(6)
+    expect(SURNAME_WEIGHT(29)).toBe(6)
+    expect(SURNAME_WEIGHT(30)).toBe(3)
+    expect(SURNAME_WEIGHT(59)).toBe(3)
+    expect(SURNAME_WEIGHT(60)).toBe(1)
+    expect(SURNAME_WEIGHT(99)).toBe(1)
+    expect(COMPOUND_SURNAMES.length).toBeGreaterThanOrEqual(5)
+    COMPOUND_SURNAMES.forEach(([c, py]) => expect(c.length).toBe(2))
+  })
+
+  test('名字池：男女分池 ≥80，全部带拼音，互不重复', () => {
+    expect(MALE_CHARS.length).toBeGreaterThanOrEqual(80)
+    expect(FEMALE_CHARS.length).toBeGreaterThanOrEqual(80)
+    const all = [...MALE_CHARS, ...FEMALE_CHARS].map((c) => c[0])
+    expect(new Set(all).size).toBe(all.length)
+    for (const [c, py] of [...MALE_CHARS, ...FEMALE_CHARS]) {
+      expect(givenPinyinOf(c)).toBe(py)
+    }
+    expect(givenPinyinOf('乸')).toBe('')
+  })
+
+  test('英文词 / 域名 / 昵称 / 路名 / 小区词池规模', () => {
+    expect(WORDS.length).toBeGreaterThanOrEqual(80)
+    WORDS.forEach((w) => expect(w).toMatch(/^[a-z]+$/))
+    expect(EMAIL_DOMAINS.length).toBeGreaterThanOrEqual(12)
+    EMAIL_DOMAINS.forEach((d) => expect(d).toMatch(/^[\w.]+$/))
+    expect(NICK_ADJ.length).toBeGreaterThanOrEqual(20)
+    expect(NICK_NOUN.length).toBeGreaterThanOrEqual(20)
+    expect(ROADS.length).toBeGreaterThanOrEqual(40)
+    expect(COMMUNITY_PREFIX.length).toBeGreaterThanOrEqual(24)
+    expect(COMMUNITY_SUFFIX.length).toBeGreaterThanOrEqual(10)
+  })
+
+  test('公司字号 / 行业 / 组织形式权重', () => {
+    expect(COMPANY_FONTS.length).toBeGreaterThanOrEqual(48)
+    expect(COMPANY_INDUSTRIES.length).toBeGreaterThanOrEqual(30)
+    const total = ORG_FORMS.reduce((s, [, w]) => s + w, 0)
+    expect(total).toBe(100)
+    ORG_FORMS.forEach(([label, w]) => expect(label.endsWith('公司')).toBe(true))
   })
 })
