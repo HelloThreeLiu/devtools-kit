@@ -114,6 +114,10 @@ async function onDrop(e) {
   if (!fl || !fl.length) return
   for (const f of fl) {
     const path = inUtoolsEnv ? uToolsPathOf(f) : ''
+    if (inUtoolsEnv && !path) {
+      toast(`「${f.name}」无法获取文件路径，请改用「选择文件」`)
+      continue
+    }
     if (path) addEntry({ name: f.name, path, size: f.size })
     else await addBrowserFile(f)
   }
@@ -164,6 +168,7 @@ function poll(f) {
     if (f.status !== 'running') return
     try {
       const r = await services.hashProgress(f.jobId)
+      if (f.status !== 'running') return // await 期间被取消/移除：丢弃过期轮询
       f.pct = r.pct
       f.processed = r.processed
       if (r.status === 'done') {
@@ -232,6 +237,14 @@ onUnmounted(() => {
         <button type="button" class="btn primary" @click="pickFiles">
           <Icon name="grid" size="sm" />选择文件
         </button>
+        <input
+          ref="fileInputEl"
+          type="file"
+          multiple
+          class="fh-input"
+          aria-label="选择要计算哈希的文件"
+          @change="onFileInputChange"
+        />
         <span
           class="fh-drop"
           :class="{ 'is-drag': dragging }"
@@ -333,6 +346,9 @@ onUnmounted(() => {
 .fh-drop.is-drag {
   color: var(--fg, inherit);
   border-color: currentColor;
+}
+.fh-input {
+  display: none;
 }
 .fh-file {
   display: flex;
