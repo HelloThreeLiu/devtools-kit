@@ -28,6 +28,7 @@ export function ageFromBirth(birth, now = new Date()) {
  * 生成单条用户档案。
  * @param {object} rng createRng 实例
  * @param {{ now?: Date|number|string }} [opts]
+ *        now 仅作用于 age（生成时刻周岁）；birth 恒为随机产物；ageFromBirth 对垃圾输入静默返回 NaN
  * @returns {{name,gender,birth,age,phone,email,username,idCard,address,company,bankCard}}
  */
 export function genProfile(rng, { now } = {}) {

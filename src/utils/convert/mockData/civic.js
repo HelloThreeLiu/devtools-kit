@@ -1,7 +1,7 @@
 /**
  * 假数据生成 · 区划三类：身份证号 / 小区地址 / 学校名称（R3.1）
  * 身份证：GB 11643-1999（ISO 7064 MOD 11-2 校验码）；出生 1970–2005；
- * 顺序码 1–999（奇=男、偶=女）。地址/学校由区划表驱动（直辖市跳过市名一级）。
+ * 顺序码 1–999（女性下限 000，GB 11643 允许）（奇=男、偶=女）。地址/学校由区划表驱动（直辖市跳过市名一级）。
  */
 import { MUNICIPALITIES, PROVINCES } from './data/regions.js'
 import { COMMUNITY_PREFIX, COMMUNITY_SUFFIX, COMPANY_FONTS, ROADS } from './data/words.js'
@@ -38,7 +38,7 @@ export function randomBirth(rng) {
 
 /**
  * 抽取区划（省 → 市 → 区县）。
- * @returns {{ prov, city, area }} area 为 [code, name]
+ * @returns {{ prov, city, area }} 数据表活引用，调用方只读勿改写；area 为 [code, name]
  */
 export function regionPick(rng, province) {
   const prov = province ? PROVINCES.find((p) => p.code === province) : rng.pick(PROVINCES)
@@ -51,7 +51,7 @@ export function regionPick(rng, province) {
 /**
  * 生成身份证号。
  * @param {{ province?: string, gender?: 'male'|'female', birth?: string }} [opts]
- *        province: 2 位省级代码；birth: 'YYYY-MM-DD'（档案自洽用）
+ *        province: 2 位省级代码；birth: 'YYYY-MM-DD'（档案自洽用）；birth 仅接受 randomBirth 产物格式，畸形输入静默产出垃圾号（内部调用方恒合法）
  */
 export function genIdCard(rng, { province, gender, birth } = {}) {
   const { area } = regionPick(rng, province)
