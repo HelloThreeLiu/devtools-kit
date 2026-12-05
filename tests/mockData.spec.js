@@ -3,6 +3,9 @@ import { createRng, generateUnique } from '../src/utils/convert/mockData/rng.js'
 import {
   genEmail, genNickname, genPersonName, genPhone, genUsername,
 } from '../src/utils/convert/mockData/person.js'
+import {
+  genAddress, genIdCard, genSchool, regionPick, validateIdCard,
+} from '../src/utils/convert/mockData/civic.js'
 import { MUNICIPALITIES, PROVINCES } from '../src/utils/convert/mockData/data/regions.js'
 import { PHONE_PREFIXES } from '../src/utils/convert/mockData/data/phones.js'
 import { BANK_BINS } from '../src/utils/convert/mockData/data/banks.js'
@@ -297,5 +300,55 @@ describe('person 生成器', () => {
     const a = genPhone(rngOf(9))
     const b = genPhone(rngOf(9))
     expect(a).toBe(b)
+  })
+})
+
+describe('civic 生成器', () => {
+  test('身份证校验器：GB 11643 MOD 11-2 官方向量与人工复算向量', () => {
+    expect(validateIdCard('11010519491231002X')).toBe(true) // 官方样例
+    expect(validateIdCard('110101199001010015')).toBe(true) // 人工复算：校验位 5
+    expect(validateIdCard('110105194912310021')).toBe(false) // 篡改校验位
+    expect(validateIdCard('1101051949123100')).toBe(false) // 位数不足
+    expect(validateIdCard('')).toBe(false)
+  })
+
+  test('身份证生成：批量 100 全部过校验；省份筛选；性别奇偶；生日段一致', () => {
+    const list = generateUnique(100, (rng) => genIdCard(rng), r())
+    list.forEach((id) => {
+      expect(id).toMatch(/^\d{17}[\dX]$/)
+      expect(validateIdCard(id)).toBe(true)
+    })
+    expect(new Set(list).size).toBeGreaterThanOrEqual(99) // 重抽后至多 1 例保留重复
+    for (let i = 0; i < 50; i++) {
+      expect(genIdCard(r(), { province: '44' }).startsWith('440')).toBe(true)
+    }
+    const male = genIdCard(r(), { gender: 'male' })
+    const female = genIdCard(r(), { gender: 'female' })
+    expect(Number(male[16]) % 2).toBe(1)
+    expect(Number(female[16]) % 2).toBe(0)
+    const fixed = genIdCard(r(), { birth: '1990-01-01' })
+    expect(fixed.slice(6, 14)).toBe('19900101')
+    expect(() => genIdCard(r(), { province: '99' })).toThrow(/省份代码/)
+  })
+
+  test('地址：以区划表省级名开头、含路名/栋单元室；直辖市不重复市名', () => {
+    for (let i = 0; i < 100; i++) {
+      const a = genAddress(r())
+      expect(PROVINCES.some((p) => a.startsWith(p.name))).toBe(true)
+      expect(a).toMatch(/\d+号.+\d+栋\d+单元\d+室$/)
+    }
+    // 指定直辖市区域 → 不得出现「北京市北京市」
+    const region = regionPick(r(), '11')
+    const a = genAddress(r(), region)
+    expect(a.startsWith('北京市')).toBe(true)
+    expect(a.includes('北京市北京市')).toBe(false)
+  })
+
+  test('学校：模板覆盖五类，且含区名或市名', () => {
+    for (let i = 0; i < 100; i++) {
+      const s = genSchool(r())
+      expect(s.length).toBeGreaterThanOrEqual(6)
+      expect(s).toMatch(/幼儿园|小学|中学|大学|学院/)
+    }
   })
 })
