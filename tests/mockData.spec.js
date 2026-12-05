@@ -6,6 +6,7 @@ import {
 import {
   genAddress, genIdCard, genSchool, regionPick, validateIdCard,
 } from '../src/utils/convert/mockData/civic.js'
+import { compressV6, genIpv4, genIpv6, v4SpecialClass } from '../src/utils/convert/mockData/network.js'
 import { MUNICIPALITIES, PROVINCES } from '../src/utils/convert/mockData/data/regions.js'
 import { PHONE_PREFIXES } from '../src/utils/convert/mockData/data/phones.js'
 import { BANK_BINS } from '../src/utils/convert/mockData/data/banks.js'
@@ -349,6 +350,70 @@ describe('civic 生成器', () => {
       const s = genSchool(r())
       expect(s.length).toBeGreaterThanOrEqual(6)
       expect(s).toMatch(/幼儿园|小学|中学|大学|学院/)
+    }
+  })
+})
+
+describe('network 生成器', () => {
+  test('v4SpecialClass 边界逐一对拍', () => {
+    const cases = [
+      ['0.0.0.0', 'reserved'], ['10.0.0.0', 'private'], ['10.255.255.255', 'private'],
+      ['11.0.0.0', 'public'], ['100.63.255.255', 'public'], ['100.64.0.0', 'reserved'],
+      ['100.127.255.255', 'reserved'], ['100.128.0.0', 'public'], ['127.0.0.1', 'reserved'],
+      ['169.254.1.1', 'reserved'], ['169.255.0.0', 'public'], ['172.15.255.255', 'public'],
+      ['172.16.0.0', 'private'], ['172.31.255.255', 'private'], ['172.32.0.0', 'public'],
+      ['192.0.0.5', 'reserved'], ['192.0.2.5', 'reserved'], ['192.88.99.1', 'reserved'],
+      ['192.167.255.255', 'public'], ['192.168.0.0', 'private'], ['192.169.0.0', 'public'],
+      ['198.18.0.0', 'reserved'], ['198.19.255.255', 'reserved'], ['198.20.0.0', 'public'],
+      ['198.51.100.7', 'reserved'], ['203.0.113.9', 'reserved'], ['223.255.255.255', 'public'],
+      ['224.0.0.1', 'reserved'], ['239.255.255.255', 'reserved'], ['240.0.0.0', 'reserved'],
+      ['8.8.8.8', 'public'],
+    ]
+    for (const [ip, expectClass] of cases) {
+      const o = ip.split('.').map(Number)
+      expect(v4SpecialClass(o)).toBe(expectClass)
+    }
+  })
+
+  test('IPv4 公网模式：200 条全 public 且格式合法；含私网模式：无 reserved', () => {
+    const V4RE = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/
+    const pubs = generateUnique(200, (rng) => genIpv4(rng), r())
+    pubs.forEach((ip) => {
+      const m = ip.match(V4RE)
+      expect(m).toBeTruthy()
+      const octets = m.slice(1, 5).map(Number)
+      octets.forEach((x) => expect(x).toBeLessThanOrEqual(255))
+      expect(v4SpecialClass(octets)).toBe('public')
+    })
+    // 循环外实例化一次，复用序列保证边际覆盖（Task 5 审查修复先例）
+    const rng = r()
+    for (let i = 0; i < 100; i++) {
+      const m = genIpv4(rng, { includePrivate: true }).match(V4RE)
+      expect(v4SpecialClass(m.slice(1, 5).map(Number))).not.toBe('reserved')
+    }
+  })
+
+  test('IPv6 RFC 5952 压缩：官方形态 / 全零 / 环回 / 无零 / 并列取最左', () => {
+    expect(compressV6('0000:0000:0000:0000:0000:0000:0000:0001')).toBe('::1')
+    expect(compressV6('0000:0000:0000:0000:0000:0000:0000:0000')).toBe('::')
+    expect(compressV6('2001:0db8:0000:0000:0000:0000:0000:0000')).toBe('2001:db8::')
+    expect(compressV6('0001:0002:0003:0004:0005:0006:0007:0008')).toBe('1:2:3:4:5:6:7:8')
+    // 期望值修正：RFC 5952 §4.2.3 规定并列零段取最左（任务稿原写 '1:0:0:1::2:3' 为最右，违背 RFC 与「并列取最左」规则，Python ipaddress 同证）
+    expect(compressV6('0001:0000:0000:0001:0000:0000:0002:0003')).toBe('1::1:0:0:2:3')
+  })
+
+  test('IPv6 生成：full 8 组合法、compact 与 compressV6 一致、批内去重', () => {
+    const FULL_RE = /^([0-9a-f]{4}:){7}[0-9a-f]{4}$/
+    const list = generateUnique(50, (rng) => genIpv6(rng).compact, r())
+    expect(new Set(list).size).toBeGreaterThanOrEqual(49)
+    // 循环外实例化一次，复用序列保证边际覆盖（Task 5 审查修复先例）
+    const rng = r()
+    for (let i = 0; i < 100; i++) {
+      const { full, compact } = genIpv6(rng)
+      expect(full).toMatch(FULL_RE)
+      expect(compact).not.toMatch(/(?:^|:):(?:.*:){2,}/) // :: 至多一段
+      expect(compressV6(full)).toBe(compact)
+      expect(compact).toBe(compact.toLowerCase())
     }
   })
 })
