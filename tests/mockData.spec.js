@@ -7,7 +7,7 @@ import {
   genAddress, genIdCard, genSchool, regionPick, validateIdCard,
 } from '../src/utils/convert/mockData/civic.js'
 import { compressV6, genIpv4, genIpv6, v4SpecialClass } from '../src/utils/convert/mockData/network.js'
-import { genBankCard, genCompany, genPlate, luhnCheck, luhnCheckDigit } from '../src/utils/convert/mockData/commerce.js'
+import { bankOf, genBankCard, genCompany, genPlate, luhnCheck, luhnCheckDigit } from '../src/utils/convert/mockData/commerce.js'
 import { MUNICIPALITIES, PROVINCES } from '../src/utils/convert/mockData/data/regions.js'
 import { PHONE_PREFIXES } from '../src/utils/convert/mockData/data/phones.js'
 import { BANK_BINS } from '../src/utils/convert/mockData/data/banks.js'
@@ -452,6 +452,15 @@ describe('commerce 生成器', () => {
       expect(hit).toBeTruthy()
       expect(card.length).toBe(hit[2])
     })
+  })
+
+  test('bankOf：BIN 前缀命中银行名；未命中/空串/undefined 返回空串', () => {
+    const card = genBankCard(r())
+    const hit = BANK_BINS.find(([bin]) => card.startsWith(bin))
+    expect(bankOf(card)).toBe(hit[1])
+    expect(bankOf('1234567890')).toBe('')
+    expect(bankOf('')).toBe('')
+    expect(bankOf(undefined)).toBe('')
   })
 
   test('车牌：格式合法、序号无 I/O、新能源 D/F + 6 位、批内去重', () => {

@@ -26,12 +26,14 @@ export function luhnCheck(num) {
   return sum % 10 === 0
 }
 
-/** 由不含校验位的主体计算 Luhn 校验位（返回 0–9 字符） */
+/** 由不含校验位的主体计算 Luhn 校验位（返回 0–9 字符；非纯数字输入返回空串） */
 export function luhnCheckDigit(partial) {
+  const s = String(partial ?? '')
+  if (!/^\d+$/.test(s)) return ''
   let sum = 0
   let dbl = true
-  for (let i = partial.length - 1; i >= 0; i--) {
-    let d = partial.charCodeAt(i) - 48
+  for (let i = s.length - 1; i >= 0; i--) {
+    let d = s.charCodeAt(i) - 48
     if (dbl) {
       d *= 2
       if (d > 9) d -= 9
