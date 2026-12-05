@@ -59,11 +59,11 @@ export function bankOf(card) {
   return hit ? hit[1] : ''
 }
 
-/** 公司名称：{市名}{字号}{行业}{组织形式} */
+/** 公司名称：{市名}{字号}{行业}{组织形式}（组织形式按 ORG_FORMS 权重 70/12/10/8 加权） */
 export function genCompany(rng) {
   const prov = rng.pick(PROVINCES)
   const city = rng.pick(prov.cities)
-  return `${city.name}${rng.pick(COMPANY_FONTS)}${rng.pick(COMPANY_INDUSTRIES)}${rng.pick(ORG_FORMS)[0]}`
+  return `${city.name}${rng.pick(COMPANY_FONTS)}${rng.pick(COMPANY_INDUSTRIES)}${rng.weighted(ORG_FORMS)[0]}`
 }
 
 /** 车牌序号随机字符 */

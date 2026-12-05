@@ -20,6 +20,10 @@ import {
   givenPinyinOf,
 } from '../src/utils/convert/mockData/data/words.js'
 import { MOCK_TYPES, generateMock } from '../src/utils/convert/mockData/index.js'
+import {
+  csvEscape, listToCsv, listToJson, listToText,
+  profilesToCsv, profilesToJson, profilesToText,
+} from '../src/utils/convert/mockData/exporters.js'
 
 /** mulberry32 种子化字节源（可复现），参照 uuid.spec.js seqRandom 注入模式 */
 function mulberry32Bytes(seed = 20261205) {
@@ -576,5 +580,58 @@ describe('mockData 入口', () => {
       const b = generateMock(t.id, 10, { rng: rngOf(31) })
       expect(a).toEqual(b)
     }
+  })
+})
+
+describe('mockData W12 补强', () => {
+  test('exporters：行文本 / JSON / CSV 三格式（类型与档案两形态）', () => {
+    expect(listToText(['a', 'b'])).toBe('a\nb')
+    expect(listToText([])).toBe('')
+    expect(listToJson(['a', 'b'])).toBe('[\n  "a",\n  "b"\n]')
+    expect(csvEscape('plain')).toBe('plain')
+    expect(csvEscape('a,b')).toBe('"a,b"')
+    expect(csvEscape('a"b')).toBe('"a""b"')
+    expect(csvEscape('第一行\n第二行')).toBe('"第一行\n第二行"')
+    expect(listToCsv(['x', 'y,z'])).toBe('value\nx\n"y,z"')
+    const p = {
+      name: '王伟', gender: 'male', birth: '1990-01-01', age: 36, phone: '13512345678',
+      email: 'wang.wei@163.com', username: 'wangwei1', idCard: '110101199001010015',
+      address: '北京市朝阳区人民路1号阳光花园1栋1单元101室', company: '北京市华宇科技有限公司',
+      bankCard: '6222021234567890123',
+    }
+    expect(profilesToText([p])).toBe(
+      'name: 王伟\ngender: male\nbirth: 1990-01-01\nage: 36\nphone: 13512345678\nemail: wang.wei@163.com\nusername: wangwei1\nidCard: 110101199001010015\naddress: 北京市朝阳区人民路1号阳光花园1栋1单元101室\ncompany: 北京市华宇科技有限公司\nbankCard: 6222021234567890123',
+    )
+    const csv = profilesToCsv([p])
+    expect(csv.split('\n')[0]).toBe(
+      'name,gender,birth,age,phone,email,username,idCard,address,company,bankCard',
+    )
+    expect(csv.includes('王伟')).toBe(true)
+    expect(profilesToJson([p])).toBe(JSON.stringify([p], null, 2))
+  })
+
+  test('genCompany 组织形式加权分布（70/12/10/8，消歧后钉死口径）', () => {
+    let ltd = 0
+    const n = 600
+    for (let i = 0; i < n; i++) {
+      const c = genCompany(rngOf(50 + i))
+      // 口径修正：精确归类「有限公司」。任务稿裸 endsWith('有限公司') 语义失真——
+      // '股份有限公司'/'集团有限公司' 以「有限公司」结尾（被误计入 70% 桶，实测 533/600），
+      // '有限责任公司' 以「责任公司」结尾（不计入）。排除其余三种后才是权重 70 的纯口径。
+      if (!['股份有限公司', '有限责任公司', '集团有限公司'].some((o) => c.endsWith(o))) ltd++
+    }
+    expect(ltd).toBeGreaterThanOrEqual(380) // 期望 420（70%），±3σ
+    expect(ltd).toBeLessThanOrEqual(460)
+  })
+
+  test('generateMock opts 透传契约（W11 终审盲区钉死）', () => {
+    const ids = generateMock('idcard', 5, { rng: rngOf(9), province: '44' })
+    ids.forEach((id) => expect(id.startsWith('440')).toBe(true))
+    const plates = generateMock('plate', 5, { rng: rngOf(10), newEnergy: true })
+    plates.forEach((p) => expect(p.length).toBe(8))
+    const priv = generateMock('ipv4', 20, { rng: rngOf(11), includePrivate: true })
+    priv.forEach((ip) => expect(v4SpecialClass(ip.split('.').map(Number))).not.toBe('reserved'))
+    const off = generateMock('phone', 100, { rng: rngOf(12), unique: false })
+    expect(off.length).toBe(100)
   })
 })
