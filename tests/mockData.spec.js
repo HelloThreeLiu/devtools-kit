@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { createRng } from '../src/utils/convert/mockData/rng.js'
+import { createRng, generateUnique } from '../src/utils/convert/mockData/rng.js'
 
 /** mulberry32 种子化字节源（可复现），参照 uuid.spec.js seqRandom 注入模式 */
 function mulberry32Bytes(seed = 20261205) {
@@ -29,12 +29,15 @@ describe('rng 随机原语', () => {
 
   test('int 区间含两端、min=max 恒定、非法区间报错', () => {
     const r = rngOf(1)
+    const seen = new Set()
     for (let i = 0; i < 100; i++) {
       const v = r.int(3, 7)
       expect(v).toBeGreaterThanOrEqual(3)
       expect(v).toBeLessThanOrEqual(7)
       expect(Number.isInteger(v)).toBe(true)
+      seen.add(v)
     }
+    expect(seen.has(3) && seen.has(7)).toBe(true)
     expect(r.int(5, 5)).toBe(5)
     expect(() => r.int(7, 3)).toThrow()
     expect(() => r.int(1.5, NaN)).toThrow()
@@ -54,5 +57,45 @@ describe('rng 随机原语', () => {
     expect(e[0]).toBe('x')
     expect(r.chance(1)).toBe(true)
     expect(r.chance(0)).toBe(false)
+  })
+
+  test('weighted 拒绝小数/负数权重；1:3 比例近似 25/75', () => {
+    const r = rngOf(5)
+    expect(() => r.weighted([['x', 0.5], ['y', 1.5]])).toThrow(/非负整数/)
+    expect(() => r.weighted([['x', -1], ['y', 2]])).toThrow(/非负整数/)
+    let first = 0
+    const n = 2000
+    for (let i = 0; i < n; i++) {
+      if (r.weighted([['a', 1], ['b', 3]])[0] === 'a') first++
+    }
+    expect(first).toBeGreaterThanOrEqual(400) // 期望 500，±2.6σ
+    expect(first).toBeLessThanOrEqual(600)
+  })
+
+  test('int 区间超过 2^32 报「区间过大」而非归咎随机源', () => {
+    const r = rngOf(3)
+    expect(() => r.int(13000000000, 18999999999)).toThrow(/随机区间过大/)
+  })
+})
+
+describe('generateUnique 批量去重', () => {
+  test('count 收敛 1–100（floor）', () => {
+    let calls = 0
+    const gen = () => `x${calls++}`
+    expect(generateUnique(0, gen, rngOf(1)).length).toBe(1)
+    expect(generateUnique(-5, gen, rngOf(1)).length).toBe(1)
+    expect(generateUnique(999, gen, rngOf(1)).length).toBe(100)
+    expect(generateUnique('abc', gen, rngOf(1)).length).toBe(1)
+  })
+
+  test('正常生成无重复；enabled=false 时不去重（直通）', () => {
+    let calls = 0
+    const uniqueGen = () => `u${calls++}`
+    const list = generateUnique(10, uniqueGen, rngOf(2))
+    expect(new Set(list).size).toBe(10)
+    const constGen = () => 'same'
+    const dup = generateUnique(3, constGen, rngOf(2))
+    expect(dup).toEqual(['same', 'same', 'same']) // 重抽 10 次仍重复则保留
+    expect(generateUnique(3, constGen, rngOf(2), false).length).toBe(3)
   })
 })

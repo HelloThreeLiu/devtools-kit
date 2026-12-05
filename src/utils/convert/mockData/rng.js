@@ -25,6 +25,7 @@ export function createRng(random = defaultRandom) {
     if (lo === hi) return lo
     const range = hi - lo + 1
     const limit = Math.floor(0x100000000 / range) * range
+    if (limit === 0) throw new Error('随机区间过大：超出 32bit 随机能力')
     for (let guard = 0; guard < 64; guard++) {
       const b = random(4)
       const v = (((b[0] << 24) | (b[1] << 16) | (b[2] << 8) | b[3]) >>> 0)
@@ -33,18 +34,28 @@ export function createRng(random = defaultRandom) {
     throw new Error('随机源异常：持续返回无效字节')
   }
 
-  const pick = (arr) => arr[int(0, arr.length - 1)]
+  const pick = (arr) => {
+    if (!Array.isArray(arr) || arr.length === 0) throw new Error('pick 来源为空或非数组')
+    return arr[int(0, arr.length - 1)]
+  }
 
   /**
-   * 加权抽取。entries 元素为数组，默认取下标 1 为权重（如 [值, 权重]）
+   * 加权抽取。entries 元素为数组，默认取下标 1 为权重（如 [值, 权重]）；
+   * 权重必须为非负整数（小数权重会造成静默分布偏差，直接拒绝）
    */
   const weighted = (entries, weightOf = (e) => e[1]) => {
-    const total = entries.reduce((s, e) => s + Math.max(0, Number(weightOf(e)) || 0), 0)
+    const ws = entries.map((e) => Number(weightOf(e)))
+    for (const w of ws) {
+      if (!Number.isInteger(w) || w < 0) {
+        throw new Error(`加权抽取权重必须为非负整数`)
+      }
+    }
+    const total = ws.reduce((s, w) => s + w, 0)
     if (total <= 0) throw new Error('加权抽取总权重必须大于 0')
     let r = int(0, total - 1)
-    for (const e of entries) {
-      r -= Math.max(0, Number(weightOf(e)) || 0)
-      if (r < 0) return e
+    for (let i = 0; i < entries.length; i++) {
+      r -= ws[i]
+      if (r < 0) return entries[i]
     }
     return entries[entries.length - 1]
   }
