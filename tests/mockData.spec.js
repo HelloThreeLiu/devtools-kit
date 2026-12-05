@@ -19,6 +19,7 @@ import {
   NICK_NOUN, ORG_FORMS, ROADS, SURNAME_LIST, SURNAME_WEIGHT, WORDS,
   givenPinyinOf,
 } from '../src/utils/convert/mockData/data/words.js'
+import { MOCK_TYPES, generateMock } from '../src/utils/convert/mockData/index.js'
 
 /** mulberry32 种子化字节源（可复现），参照 uuid.spec.js seqRandom 注入模式 */
 function mulberry32Bytes(seed = 20261205) {
@@ -546,5 +547,34 @@ describe('profile 档案组合', () => {
     list.forEach((p) => expect(validateIdCard(p.idCard)).toBe(true))
     const back = JSON.parse(JSON.stringify(list))
     expect(back).toEqual(list)
+  })
+})
+
+describe('mockData 入口', () => {
+  test('注册表：12 项类型 id 唯一（spec 11 类口径，IP 拆 v4/v6）', () => {
+    expect(MOCK_TYPES.map((t) => t.id)).toEqual([
+      'phone', 'name', 'username', 'email', 'idcard', 'address',
+      'school', 'company', 'ipv4', 'ipv6', 'bankcard', 'plate',
+    ])
+    expect(new Set(MOCK_TYPES.map((t) => t.id)).size).toBe(12)
+  })
+
+  test('generateMock：全类型批量返回字符串数组；越界收敛；未知类型报错', () => {
+    for (const t of MOCK_TYPES) {
+      const list = generateMock(t.id, 5, { rng: rngOf(3) })
+      expect(list.length).toBe(5)
+      list.forEach((s) => expect(typeof s).toBe('string'))
+    }
+    expect(generateMock('phone', 0).length).toBe(1)
+    expect(generateMock('phone', 1000).length).toBe(100)
+    expect(() => generateMock('nope', 1)).toThrow(/未知假数据类型/)
+  })
+
+  test('全类型固定种子可复现（spec §10 可测性验收）', () => {
+    for (const t of MOCK_TYPES) {
+      const a = generateMock(t.id, 10, { rng: rngOf(31) })
+      const b = generateMock(t.id, 10, { rng: rngOf(31) })
+      expect(a).toEqual(b)
+    }
   })
 })
