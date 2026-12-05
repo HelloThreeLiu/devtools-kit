@@ -12,6 +12,7 @@ import { createDefaultRng, generateUnique } from './rng.js'
 export { createDefaultRng, createRng, generateUnique } from './rng.js'
 export { genProfile, generateProfiles, ageFromBirth } from './profile.js'
 export { validateIdCard, idChecksum, randomBirth, regionPick } from './civic.js'
+export { PROVINCE_OPTIONS } from './data/regions.js'
 export { luhnCheck, luhnCheckDigit, bankOf } from './commerce.js'
 export { compressV6, v4SpecialClass } from './network.js'
 
@@ -40,6 +41,7 @@ export const MOCK_TYPES = [
 export function generateMock(typeId, count, opts = {}) {
   const t = MOCK_TYPES.find((x) => x.id === typeId)
   if (!t) throw new Error(`未知假数据类型：${typeId}`)
-  const rng = opts.rng ?? createDefaultRng()
-  return generateUnique(count, (r) => t.gen(r, opts), rng, opts.unique ?? true)
+  const { rng, unique, ...typeOpts } = opts
+  const rngFn = rng ?? createDefaultRng()
+  return generateUnique(count, (r) => t.gen(r, typeOpts), rngFn, unique ?? true)
 }
