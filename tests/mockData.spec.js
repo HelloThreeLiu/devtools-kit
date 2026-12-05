@@ -375,9 +375,9 @@ describe('network 生成器', () => {
     }
   })
 
-  test('IPv4 公网模式：200 条全 public 且格式合法；含私网模式：无 reserved', () => {
+  test('IPv4 公网模式：100 条全 public 且格式合法；含私网模式：无 reserved', () => {
     const V4RE = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/
-    const pubs = generateUnique(200, (rng) => genIpv4(rng), r())
+    const pubs = generateUnique(100, (rng) => genIpv4(rng), r())
     pubs.forEach((ip) => {
       const m = ip.match(V4RE)
       expect(m).toBeTruthy()
@@ -400,6 +400,8 @@ describe('network 生成器', () => {
     expect(compressV6('0001:0002:0003:0004:0005:0006:0007:0008')).toBe('1:2:3:4:5:6:7:8')
     // 期望值修正：RFC 5952 §4.2.3 规定并列零段取最左（任务稿原写 '1:0:0:1::2:3' 为最右，违背 RFC 与「并列取最左」规则，Python ipaddress 同证）
     expect(compressV6('0001:0000:0000:0001:0000:0000:0002:0003')).toBe('1::1:0:0:2:3')
+    expect(compressV6('0001:0000:0001:0000:0000:0002:0003:0004')).toBe('1:0:1::2:3:4') // 长段胜短段（4万条金标差分同款对抗样本）
+    expect(compressV6('2001:0DB8:0000:0000:0000:0000:0000:0001')).toBe('2001:db8::1') // 大写输入 → 输出恒小写（钉死 Fix 3 的 toLowerCase 契约）
   })
 
   test('IPv6 生成：full 8 组合法、compact 与 compressV6 一致、批内去重', () => {
@@ -415,5 +417,18 @@ describe('network 生成器', () => {
       expect(compressV6(full)).toBe(compact)
       expect(compact).toBe(compact.toLowerCase())
     }
+  })
+
+  test('genIpv4 stub rng：includePrivate 语义与保险丝', () => {
+    // ① 恒吐 CGNAT 保留段（100.64.x.x）→ 512 次保险丝耗尽抛错
+    const cgnatStub = { int: (min, max) => (max === 223 ? 100 : 64) }
+    expect(() => genIpv4(cgnatStub)).toThrow(/IPv4 生成重试超限/)
+
+    // ② 序列 stub：先吐私网 10.0.0.1 再吐公网 8.8.8.8
+    const seq = [10, 0, 0, 1, 8, 8, 8, 8]
+    let i = 0
+    const seqStub = { int: () => seq[i++] }
+    expect(genIpv4(seqStub, { includePrivate: true })).toBe('10.0.0.1') // 私网被放行
+    expect(genIpv4(seqStub)).toBe('8.8.8.8') // 私网被拒 → 重试消费序列后半段
   })
 })

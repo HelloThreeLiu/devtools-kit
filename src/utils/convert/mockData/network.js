@@ -44,9 +44,9 @@ export function genIpv4(rng, { includePrivate = false } = {}) {
   throw new Error('随机源异常：IPv4 生成重试超限')
 }
 
-/** RFC 5952 压缩：full 为 8 组 4 位十六进制冒号分隔 */
+/** RFC 5952 压缩：full 为 8 组 4 位十六进制冒号分隔（大小写均可，输出恒小写） */
 export function compressV6(full) {
-  const groups = full.split(':').map((g) => g.replace(/^0+(?=.)/, ''))
+  const groups = full.split(':').map((g) => g.replace(/^0+(?=.)/, '').toLowerCase())
   let bestStart = -1
   let bestLen = 0
   let curStart = -1
