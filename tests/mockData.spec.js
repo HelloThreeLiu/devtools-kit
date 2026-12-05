@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { createRng, generateUnique } from '../src/utils/convert/mockData/rng.js'
+import { MUNICIPALITIES, PROVINCES } from '../src/utils/convert/mockData/data/regions.js'
 
 /** mulberry32 种子化字节源（可复现），参照 uuid.spec.js seqRandom 注入模式 */
 function mulberry32Bytes(seed = 20261205) {
@@ -97,5 +98,37 @@ describe('generateUnique 批量去重', () => {
     const dup = generateUnique(3, constGen, rngOf(2))
     expect(dup).toEqual(['same', 'same', 'same']) // 重抽 10 次仍重复则保留
     expect(generateUnique(3, constGen, rngOf(2), false).length).toBe(3)
+  })
+})
+
+describe('区划码表 regions', () => {
+  test('31 个省级、不含港澳台、直辖市集合正确', () => {
+    expect(PROVINCES.length).toBe(31)
+    const codes = PROVINCES.map((p) => p.code)
+    expect(new Set(codes).size).toBe(31)
+    for (const p of PROVINCES) {
+      expect(p.code).toMatch(/^\d{2}$/)
+      expect(p.name.endsWith('省') || p.name.endsWith('市') || p.name.endsWith('自治区')).toBe(true)
+      expect(p.cities.length).toBeGreaterThanOrEqual(1)
+    }
+    expect([...MUNICIPALITIES].sort()).toEqual(['11', '12', '31', '50'])
+  })
+
+  test('市/区码结构合法且全区划码全局唯一', () => {
+    const seen = new Set()
+    for (const prov of PROVINCES) {
+      for (const city of prov.cities) {
+        expect(city.code).toBe(prov.code + city.code.slice(2))
+        expect(city.name.endsWith('市')).toBe(true)
+        expect(city.areas.length).toBeGreaterThanOrEqual(1)
+        for (const [code, name] of city.areas) {
+          expect(code).toMatch(new RegExp(`^${city.code}\\d{2}$`))
+          expect(name.length).toBeGreaterThanOrEqual(2)
+          expect(seen.has(code)).toBe(false)
+          seen.add(code)
+        }
+      }
+    }
+    expect(seen.size).toBeGreaterThanOrEqual(200)
   })
 })
