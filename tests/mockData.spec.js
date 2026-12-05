@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'vitest'
 import { createRng, generateUnique } from '../src/utils/convert/mockData/rng.js'
 import { MUNICIPALITIES, PROVINCES } from '../src/utils/convert/mockData/data/regions.js'
+import { PHONE_PREFIXES } from '../src/utils/convert/mockData/data/phones.js'
+import { BANK_BINS } from '../src/utils/convert/mockData/data/banks.js'
+import { PLATE_SERIAL_CHARS, PROVINCE_PLATES } from '../src/utils/convert/mockData/data/plates.js'
 
 /** mulberry32 种子化字节源（可复现），参照 uuid.spec.js seqRandom 注入模式 */
 function mulberry32Bytes(seed = 20261205) {
@@ -130,5 +133,36 @@ describe('区划码表 regions', () => {
       }
     }
     expect(seen.size).toBeGreaterThanOrEqual(200)
+  })
+})
+
+describe('号段 / BIN / 车牌数据表', () => {
+  test('手机号段：50 个真实前缀，全部 1[3-9] 开头且唯一', () => {
+    expect(PHONE_PREFIXES.length).toBe(50)
+    expect(new Set(PHONE_PREFIXES).size).toBe(50)
+    PHONE_PREFIXES.forEach((p) => expect(p).toMatch(/^1[3-9]\d$/))
+  })
+
+  test('BIN 表：6 位唯一前缀、长度 16/19', () => {
+    expect(BANK_BINS.length).toBeGreaterThanOrEqual(7)
+    const bins = BANK_BINS.map((b) => b[0])
+    expect(new Set(bins).size).toBe(bins.length)
+    BANK_BINS.forEach(([bin, bank, len]) => {
+      expect(bin).toMatch(/^\d{6}$/)
+      expect(bank.length).toBeGreaterThanOrEqual(2)
+      expect([16, 19]).toContain(len)
+    })
+  })
+
+  test('车牌：31 省简称、机关字母不含 I/O、序号字符集不含 I/O', () => {
+    expect(PROVINCE_PLATES.length).toBe(31)
+    const abbrs = PROVINCE_PLATES.map((p) => p[0])
+    expect(new Set(abbrs).size).toBe(31)
+    for (const [, letters] of PROVINCE_PLATES) {
+      expect(letters).toMatch(/^[A-HJ-NP-Z]{3,8}$/)
+    }
+    expect(PLATE_SERIAL_CHARS).not.toContain('I')
+    expect(PLATE_SERIAL_CHARS).not.toContain('O')
+    expect(PLATE_SERIAL_CHARS.length).toBe(34)
   })
 })
