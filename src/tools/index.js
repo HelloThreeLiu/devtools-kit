@@ -25,6 +25,8 @@ import QrcodeTool from './qrcode/index.vue'
 import ColorTool from './color/index.vue'
 import UnitConvertTool from './unit-convert/index.vue'
 import MockDataTool from './mock-data/index.vue'
+import AsciiTool from './ascii/index.vue'
+import FileHashTool from './file-hash/index.vue'
 
 /** 主入口 feature.code（指向主界面） */
 export const MAIN_CODE = 'devtools-kit'
@@ -315,6 +317,30 @@ export const tools = [
     cmds: ['假数据', '测试数据', 'mock', 'mock数据', 'fake'],
     keywords: 'mock fake 测试数据 身份证 手机号',
     component: MockDataTool,
+  },
+  {
+    id: 'ascii',
+    code: 'ascii',
+    name: 'ASCII 码表',
+    description: '字符 ↔ 码点双向对照，0–127 全表查询，控制字符助记',
+    icon: 'ascii',
+    category: 'text',
+    priority: 'P1',
+    cmds: ['ascii', 'ASCII码表', '码表', 'ASCII对照', 'ASCII表'],
+    keywords: 'ascii 码表 对照 码点 控制字符',
+    component: AsciiTool,
+  },
+  {
+    id: 'file-hash',
+    code: 'file-hash',
+    name: '文件哈希',
+    description: '文件 MD5 / SHA / CRC32 流式计算，支持大文件与多选',
+    icon: 'file-hash',
+    category: 'codec',
+    priority: 'P1',
+    cmds: ['文件哈希', '文件校验', '文件MD5', '校验', 'filehash'],
+    keywords: '文件哈希 校验 md5 sha crc32 大文件',
+    component: FileHashTool,
   },
 ]
 

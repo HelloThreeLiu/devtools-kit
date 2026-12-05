@@ -21,6 +21,8 @@ const ICONS = {
   color: '<path d="M12 3.5a8.5 8.5 0 1 0 0 17h1.3a1.9 1.9 0 0 0 1.4-3.2l-.2-.3a1.9 1.9 0 0 1 1.4-3.2h2a3.6 3.6 0 0 0 3.6-3.6C21.5 5.8 17.2 3.5 12 3.5z"/><path fill="currentColor" stroke="none" d="M8.7 10.2a1.2 1.2 0 1 1-2.4 0 1.2 1.2 0 0 1 2.4 0zM13.2 7.4a1.2 1.2 0 1 1-2.4 0 1.2 1.2 0 0 1 2.4 0zM17.6 10.2a1.2 1.2 0 1 1-2.4 0 1.2 1.2 0 0 1 2.4 0z"/>',
   pipette: '<path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/>',
   dice: '<rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><circle cx="8.2" cy="8.2" r="1.4" fill="currentColor" stroke="none"/><circle cx="15.8" cy="8.2" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="8.2" cy="15.8" r="1.4" fill="currentColor" stroke="none"/><circle cx="15.8" cy="15.8" r="1.4" fill="currentColor" stroke="none"/>',
+  ascii: '<path d="M6.5 18L11 5.5h1.5L17 18M8.2 14.2h6.4M17.5 18l3-8.5"/><rect x="3.5" y="3.5" width="4.5" height="4.5" rx="1"/>',
+  'file-hash': '<path d="M6 3.5h7L18.5 9v2M6 3.5A2.5 2.5 0 0 0 3.5 6v12A2.5 2.5 0 0 0 6 20.5h4"/><path d="M13 3.5V9h5.5"/><path d="M11.5 14.6h6.2M11 17.8h6.4M14.4 12.8l-.9 7.4M17.4 12.8l-.9 7.4"/>',
   grid: '<rect x="4" y="4" width="6.6" height="6.6" rx="1.8"/><rect x="13.4" y="4" width="6.6" height="6.6" rx="1.8"/><rect x="4" y="13.4" width="6.6" height="6.6" rx="1.8"/><rect x="13.4" y="13.4" width="6.6" height="6.6" rx="1.8"/>',
   search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.4 15.4L20.5 20.5"/>',
   'arrow-left': '<path d="M19 12H5.5M11.5 18.5L5 12l6.5-6.5"/>',

@@ -187,6 +187,16 @@
       "code": "mock-data",
       "description": "假数据生成：手机号 / 身份证 / 地址等 11 类测试数据批量生成",
       "cmds": ["假数据", "测试数据", "mock", "mock数据", "fake"]
+    },
+    {
+      "code": "ascii",
+      "description": "ASCII 码表：字符与码点双向对照，控制字符助记",
+      "cmds": ["ascii", "ASCII码表", "码表", "ASCII对照", "ASCII表"]
+    },
+    {
+      "code": "file-hash",
+      "description": "文件哈希：MD5 / SHA / CRC32 流式计算，大文件与多选",
+      "cmds": ["文件哈希", "文件校验", "文件MD5", "校验", "filehash"]
     }
   ]
 }
