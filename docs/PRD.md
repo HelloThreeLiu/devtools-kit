@@ -344,7 +344,7 @@ DevTools Kit
 - 五算法勾选（默认仅 MD5，全选/清空）：MD5 / SHA-1 / SHA-256 / SHA-512（node:crypto）+ CRC32（表驱动，
   标准向量 '123456789' → cbf43926）；
 - 文件来源：对话框多选（preload pickFiles，宿主 showOpenDialog）+ 拖拽尽力（webUtils.getPathForFile /
-  File.path 双形态，不可用置灰）；
+  File.path 双形态，取不到路径时 toast 引导改用「选择文件」）；
 - 流式：fs.createReadStream 1 MiB 分块、多算法一次遍历逐块 update；进度整百分比节流；取消/重算可用
   （preload cancelHash 销毁流）；
 - 桥接口径（落档）：contextIsolation 下回调不可跨桥，迭代计划 onProgress 回调签名落地为
