@@ -1,0 +1,58 @@
+import { describe, expect, test } from 'vitest'
+import { createRng } from '../src/utils/convert/mockData/rng.js'
+
+/** mulberry32 种子化字节源（可复现），参照 uuid.spec.js seqRandom 注入模式 */
+function mulberry32Bytes(seed = 20261205) {
+  let a = seed >>> 0
+  return (len) => {
+    const out = new Uint8Array(len)
+    for (let i = 0; i < len; i++) {
+      a |= 0
+      a = (a + 0x6d2b79f5) | 0
+      let t = Math.imul(a ^ (a >>> 15), 1 | a)
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+      out[i] = ((t ^ (t >>> 14)) >>> 0) & 0xff
+    }
+    return out
+  }
+}
+const rngOf = (seed) => createRng(mulberry32Bytes(seed))
+
+describe('rng 随机原语', () => {
+  test('同种子序列完全可复现', () => {
+    const a = rngOf(42)
+    const b = rngOf(42)
+    for (let i = 0; i < 20; i++) {
+      expect(a.int(0, 9999)).toBe(b.int(0, 9999))
+    }
+  })
+
+  test('int 区间含两端、min=max 恒定、非法区间报错', () => {
+    const r = rngOf(1)
+    for (let i = 0; i < 100; i++) {
+      const v = r.int(3, 7)
+      expect(v).toBeGreaterThanOrEqual(3)
+      expect(v).toBeLessThanOrEqual(7)
+      expect(Number.isInteger(v)).toBe(true)
+    }
+    expect(r.int(5, 5)).toBe(5)
+    expect(() => r.int(7, 3)).toThrow()
+    expect(() => r.int(1.5, NaN)).toThrow()
+  })
+
+  test('拒绝采样保险丝：注入源恒返回 0xff 时抛错而非死循环（hash.js M-2 先例）', () => {
+    const evil = createRng(() => new Uint8Array(4).fill(0xff))
+    expect(() => evil.int(0, 49)).toThrow(/随机源异常/)
+  })
+
+  test('pick 只返回成员；weighted 按权重导向；chance 边界', () => {
+    const r = rngOf(7)
+    const arr = ['a', 'b', 'c']
+    for (let i = 0; i < 50; i++) expect(arr).toContain(r.pick(arr))
+    // 权重 1 : 0 → 恒返回第一项
+    const e = r.weighted([['x', 1], ['y', 0]])
+    expect(e[0]).toBe('x')
+    expect(r.chance(1)).toBe(true)
+    expect(r.chance(0)).toBe(false)
+  })
+})
