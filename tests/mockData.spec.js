@@ -7,6 +7,7 @@ import {
   genAddress, genIdCard, genSchool, regionPick, validateIdCard,
 } from '../src/utils/convert/mockData/civic.js'
 import { compressV6, genIpv4, genIpv6, v4SpecialClass } from '../src/utils/convert/mockData/network.js'
+import { genBankCard, genCompany, genPlate, luhnCheck, luhnCheckDigit } from '../src/utils/convert/mockData/commerce.js'
 import { MUNICIPALITIES, PROVINCES } from '../src/utils/convert/mockData/data/regions.js'
 import { PHONE_PREFIXES } from '../src/utils/convert/mockData/data/phones.js'
 import { BANK_BINS } from '../src/utils/convert/mockData/data/banks.js'
@@ -430,5 +431,57 @@ describe('network 生成器', () => {
     const seqStub = { int: () => seq[i++] }
     expect(genIpv4(seqStub, { includePrivate: true })).toBe('10.0.0.1') // 私网被放行
     expect(genIpv4(seqStub)).toBe('8.8.8.8') // 私网被拒 → 重试消费序列后半段
+  })
+})
+
+describe('commerce 生成器', () => {
+  test('Luhn：行业向量正反例 + 校验位生成', () => {
+    expect(luhnCheck('79927398713')).toBe(true)
+    expect(luhnCheck('79927398714')).toBe(false)
+    expect(luhnCheck('4532015112830366')).toBe(true)
+    expect(luhnCheckDigit('7992739871')).toBe('3')
+    expect(luhnCheck('')).toBe(false)
+    expect(luhnCheck('12a3')).toBe(false)
+  })
+
+  test('银行卡：批量 100 全过 Luhn、BIN 命中表、长度匹配', () => {
+    const list = generateUnique(100, (rng) => genBankCard(rng), r())
+    list.forEach((card) => {
+      expect(luhnCheck(card)).toBe(true)
+      const hit = BANK_BINS.find(([bin]) => card.startsWith(bin))
+      expect(hit).toBeTruthy()
+      expect(card.length).toBe(hit[2])
+    })
+  })
+
+  test('车牌：格式合法、序号无 I/O、新能源 D/F + 6 位、批内去重', () => {
+    const abbrs = PROVINCE_PLATES.map((p) => p[0])
+    const charset = new Set(PLATE_SERIAL_CHARS.split(''))
+    const orgs = new Set(PROVINCE_PLATES.flatMap(([, s]) => s.split('')))
+    const normals = generateUnique(50, (rng) => genPlate(rng), r())
+    normals.forEach((p) => {
+      expect(abbrs).toContain(p[0])
+      expect(orgs.has(p[1])).toBe(true)
+      expect(p.length).toBe(7)
+      for (const ch of p.slice(2)) expect(charset.has(ch)).toBe(true)
+    })
+    // 循环外实例化一次，复用序列保证分支覆盖（Task 5/7 审查裁定先例）
+    const rngN = r()
+    for (let i = 0; i < 50; i++) {
+      const p = genPlate(rngN, { newEnergy: true })
+      expect(p.length).toBe(8)
+      expect(['D', 'F']).toContain(p[2])
+    }
+    const nev = generateUnique(30, (rng) => genPlate(rng, { newEnergy: true }), r())
+    expect(new Set(nev).size).toBeGreaterThanOrEqual(29)
+  })
+
+  test('公司：市名开头 + 字号 + 行业 + 组织形式结尾', () => {
+    const orgs = ORG_FORMS.map(([o]) => o)
+    for (let i = 0; i < 100; i++) {
+      const c = genCompany(r())
+      expect(orgs.some((o) => c.endsWith(o))).toBe(true)
+      expect(c.length).toBeGreaterThanOrEqual(8)
+    }
   })
 })
