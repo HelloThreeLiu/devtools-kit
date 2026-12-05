@@ -113,6 +113,15 @@ describe('generateUnique 批量去重', () => {
     expect(dup).toEqual(['same', 'same', 'same']) // 重抽 10 次仍重复则保留
     expect(generateUnique(3, constGen, rngOf(2), false).length).toBe(3)
   })
+
+  test('generateUnique 开关：小空间下去重行为可区分', () => {
+    const gen = (rng) => (rng.chance(0.5) ? 'a' : 'b')
+    const on = generateUnique(20, gen, rngOf(77), true)
+    expect(new Set(on).size).toBe(2) // 重抽强制穷尽二值空间
+    const off = generateUnique(20, gen, rngOf(77), false)
+    expect(off.length).toBe(20)
+    expect(new Set(off).size).toBeLessThan(20) // 20 抽 2 空间必有重复（鸽笼，种子无关）
+  })
 })
 
 describe('区划码表 regions', () => {
@@ -249,14 +258,17 @@ describe('person 生成器', () => {
     expect(female.gender).toBe('female')
     const maleSet = new Set(MALE_CHARS.map((c) => c[0]))
     for (const ch of male.given) expect(maleSet.has(ch)).toBe(true)
+    const femaleSet = new Set(FEMALE_CHARS.map((c) => c[0]))
+    for (const ch of female.given) expect(femaleSet.has(ch)).toBe(true)
     // 拼音与返回字段一致
     expect(male.surnamePinyin).toMatch(/^[a-z]+$/)
     expect(male.givenPinyin).toMatch(/^[a-z]*$/)
     expect(male.text.length).toBeGreaterThanOrEqual(2)
     expect(male.text.length).toBeLessThanOrEqual(4)
-    // 大批量无崩溃且字段齐全
+    // 大批量无崩溃且字段齐全（循环外实例化一次，复用序列保证分支覆盖）
+    const rng = r()
     for (let i = 0; i < 200; i++) {
-      const p = genPersonName(r())
+      const p = genPersonName(rng)
       expect(['male', 'female']).toContain(p.gender)
       expect(p.text.startsWith(p.surname)).toBe(true)
     }
@@ -264,8 +276,9 @@ describe('person 生成器', () => {
 
   test('用户名/昵称/邮箱：拼音模板纯小写字母数字、域名为池内、可绑定指定人名拼音', () => {
     const p = genPersonName(r(), { gender: 'female' })
+    const rngU = r()
     for (let i = 0; i < 30; i++) {
-      const u = genUsername(r())
+      const u = genUsername(rngU)
       expect(u.length).toBeGreaterThanOrEqual(2)
     }
     const bound = genUsername(r(), { person: p, pinyinOnly: true })
