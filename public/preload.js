@@ -18,6 +18,20 @@ const path = require('node:path')
 
 const ALGOS = ['md5', 'sha1', 'sha256', 'sha512']
 
+/* ---------- CRC32（R2.4）：与 src/utils/convert/fileHash.js 同算法（CJS 侧独立副本，标准向量双侧钉死） ---------- */
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256)
+  for (let n = 0; n < 256; n++) {
+    let c = n
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
+    t[n] = c >>> 0
+  }
+  return t
+})()
+
+/** 后台哈希任务表：jobId → { stream, status, processed, total, pct, error, algos } */
+const HASH_JOBS = new Map()
+
 /* ---------- RSA（R2.8，最小暴露：仅业务动作，密钥/数据均以 PEM / Base64 字符串进出） ---------- */
 
 const RSA_PADDINGS = {
@@ -316,5 +330,115 @@ window.services = {
     const filePath = validateDialogPath(chosen)
     fs.writeFileSync(filePath, content)
     return true
+  },
+
+  /**
+   * 文件哈希（R2.4）：同步启动后台流式任务并返回 jobId；进度/结果经 hashProgress 轮询。
+   * 多算法一次遍历逐块 update；CRC32 同循环表驱动；进度按整百分比节流。
+   * @param {{ filePath: string, algos?: string[], crc32?: boolean }} opts
+   *   algos ⊆ ['md5','sha1','sha256','sha512']（node:crypto）；crc32=true 附加 CRC32。
+   * @returns {{ jobId: string, size: number }}
+   * @throws 路径非法 / 不是文件 / 算法全空
+   */
+  hashFile(opts) {
+    const o = opts && typeof opts === 'object' ? opts : {}
+    const filePath = validateDialogPath(o.filePath)
+    const algos = Array.isArray(o.algos) ? o.algos.filter((a) => ALGOS.includes(a)) : []
+    const wantCrc = o.crc32 === true
+    if (!algos.length && !wantCrc) throw new Error('至少勾选一种算法')
+    const stat = fs.statSync(filePath)
+    if (!stat.isFile()) throw new Error('路径不是文件')
+    const jobId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+    const hashes = {}
+    for (const a of algos) hashes[a] = createHash(a)
+    const job = {
+      stream: null,
+      status: 'running',
+      processed: 0,
+      total: stat.size,
+      pct: 0,
+      error: '',
+      algos: {},
+    }
+    HASH_JOBS.set(jobId, job)
+    let crcReg = 0xffffffff
+    let lastPct = -1
+    const stream = fs.createReadStream(filePath, { highWaterMark: 1024 * 1024 })
+    job.stream = stream
+    stream.on('data', (chunk) => {
+      for (const a of algos) hashes[a].update(chunk)
+      if (wantCrc) {
+        for (let i = 0; i < chunk.length; i++) crcReg = CRC_TABLE[(crcReg ^ chunk[i]) & 0xff] ^ (crcReg >>> 8)
+      }
+      job.processed += chunk.length
+      const pct = job.total ? Math.min(100, Math.floor((job.processed / job.total) * 100)) : 100
+      if (pct !== lastPct) {
+        lastPct = pct
+        job.pct = pct
+      }
+    })
+    // 终态（done/error）任务保留在 HASH_JOBS 中：hashProgress 需轮询取回摘要 / 错误信息，
+    // 取消路径才由 cancelHash 负责删除；流结束后置空引用避免滞留 fs 流对象
+    stream.on('end', () => {
+      job.status = 'done'
+      job.pct = 100
+      job.stream = null
+      for (const a of algos) job.algos[a] = hashes[a].digest('hex')
+      if (wantCrc) job.algos.crc32 = ((crcReg ^ 0xffffffff) >>> 0).toString(16).padStart(8, '0')
+    })
+    stream.on('error', (e) => {
+      const canceled = !HASH_JOBS.has(jobId)
+      job.status = canceled ? 'canceled' : 'error'
+      job.error = canceled ? '已取消' : `文件读取失败：${e.message}`
+      job.stream = null
+    })
+    return { jobId, size: stat.size }
+  },
+
+  /**
+   * 轮询哈希任务状态（启动/轮询/取消三段式的中段）。
+   * @returns {{ status: 'running'|'done'|'error'|'canceled'|'missing', processed: number, total: number, pct: number, error: string, algos: Record<string,string> }}
+   */
+  hashProgress(jobId) {
+    const job = HASH_JOBS.get(String(jobId))
+    if (!job) return { status: 'missing', processed: 0, total: 0, pct: 100, error: '', algos: {} }
+    return {
+      status: job.status,
+      processed: job.processed,
+      total: job.total,
+      pct: job.pct,
+      error: job.error,
+      algos: job.status === 'done' ? job.algos : {},
+    }
+  },
+
+  /**
+   * 取消后台哈希任务（验收项「取消可用」）：销毁读流，status → canceled。
+   * @returns {boolean} true = 已取消；false = 任务不存在或已结束（done/error 不可再取消）
+   */
+  cancelHash(jobId) {
+    const job = HASH_JOBS.get(String(jobId))
+    if (!job || job.status !== 'running') return false
+    HASH_JOBS.delete(jobId)
+    job.status = 'canceled'
+    if (job.stream) job.stream.destroy(new Error('已取消'))
+    return true
+  },
+
+  /**
+   * 多选文件对话框（R2.4 文件来源主入口）：返回真实绝对路径数组（拖拽入口见工具页双形态）。
+   * @param {{ title?: string }} [opts]
+   * @returns {string[]} 用户取消返回空数组
+   */
+  pickFiles(opts) {
+    const o = opts && typeof opts === 'object' ? opts : {}
+    if (typeof utools.showOpenDialog !== 'function') throw new Error('当前 uTools 版本不支持文件对话框')
+    const picked = utools.showOpenDialog({
+      title: typeof o.title === 'string' && o.title.trim() ? o.title.trim() : '选择文件',
+      multiSelections: true,
+      filters: [{ name: '所有文件', extensions: ['*'] }],
+    })
+    if (!Array.isArray(picked)) return []
+    return picked.map((p) => validateDialogPath(p))
   },
 }

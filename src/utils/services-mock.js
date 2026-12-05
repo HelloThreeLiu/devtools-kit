@@ -6,6 +6,9 @@
  * · 历史：localStorage 持久化（不可用则内存）
  */
 import { md5Hex } from './md5.js'
+// 文件哈希 mock（R2.4，浏览器调试）：filePath 不可用，页面传 { name, bytes, algos, crc32 }
+// bytes 为 ArrayBuffer/Uint8Array；SHA 走 WebCrypto、MD5 走 md5.js、CRC32 走 convert/fileHash.js 纯函数
+import { crc32Finish, crc32Init, crc32Update } from './convert/fileHash.js'
 
 /* 与 preload 的 RSA_HASHES 对齐：RSA 签名/验签仅支持 SHA-256 / SHA-1，未知哈希显式抛错（W4 审查 M-6） */
 const RSA_HASH_NAMES = { sha1: 'SHA-1', sha256: 'SHA-256' }
@@ -62,6 +65,33 @@ const memory = (() => {
 
 const HS_KEY = 'devtools-kit:history'
 
+/* ---------- 文件哈希 mock（R2.4）：与 preload hashFile/hashProgress/cancelHash/pickFiles 同契约 ---------- */
+
+/* 与 preload 的 ALGOS 对齐：node:crypto 系算法白名单（md5 在 mock 侧单独走 md5.js） */
+const FILE_ALGOS = ['md5', 'sha1', 'sha256', 'sha512']
+
+/** 后台哈希任务表：jobId → { status, name, bytes, algos, crc32, size, result }（浏览器侧内存字节） */
+const FILE_HASH_JOBS = new Map()
+
+/** ArrayBuffer/Uint8Array → 小写 hex */
+function toHex(buf) {
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+/**
+ * md5Hex 只接受字符串（内部经 TextEncoder 按 UTF-8 重编码），字节入参需适配：
+ * 优先按 UTF-8 严格解码（合法文本文件——含中文——解码/重编码字节精确往返，MD5 与真机一致；
+ * ignoreBOM 防 BOM 被剥除导致偏差）；非法 UTF-8（真二进制）退回逐字节 Latin-1 串，
+ * 该路径仅对纯 ASCII 字节精确（mock 无 2GB 大文件场景，可接受；二进制校验以真机 preload 为准）。
+ */
+function md5ArgOfBytes(u8) {
+  try {
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(u8)
+  } catch (e) {
+    return Array.from(u8, (b) => String.fromCharCode(b)).join('')
+  }
+}
+
 function readHistory() {
   try {
     const data = JSON.parse(memory.getItem(HS_KEY))
@@ -104,6 +134,78 @@ export default {
       真实实现在 preload：保存位置由 preload 弹出宿主对话框取得，接口不接收路径参数（审核必改项） */
   saveFile() {
     throw new Error('浏览器调试模式不支持保存文件')
+  },
+
+  /* ---- 文件哈希 mock（R2.4，浏览器调试）：与 preload 同名同契约的三段式（启动/轮询/取消） ---- */
+
+  /**
+   * 启动文件哈希：浏览器无文件路径，页面传文件字节（input[type=file] / 拖拽读出的 ArrayBuffer）。
+   * 同步登记任务并返回 jobId；计算延迟到首次 hashProgress 调用时一次性完成。
+   * @param {{ name?: string, bytes: ArrayBuffer|Uint8Array, algos?: string[], crc32?: boolean }} opts
+   * @returns {{ jobId: string, size: number }}
+   * @throws 算法全空 / bytes 缺失或类型非法
+   */
+  hashFile(opts) {
+    const o = opts && typeof opts === 'object' ? opts : {}
+    const algos = Array.isArray(o.algos) ? o.algos.filter((a) => FILE_ALGOS.includes(a)) : []
+    const wantCrc = o.crc32 === true
+    if (!algos.length && !wantCrc) throw new Error('至少勾选一种算法')
+    let u8
+    if (o.bytes instanceof Uint8Array) u8 = o.bytes
+    else if (o.bytes instanceof ArrayBuffer) u8 = new Uint8Array(o.bytes)
+    else throw new Error('浏览器调试模式不支持 filePath：请传文件字节（bytes: ArrayBuffer / Uint8Array）')
+    const jobId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+    FILE_HASH_JOBS.set(jobId, {
+      status: 'running',
+      name: typeof o.name === 'string' ? o.name : '',
+      bytes: u8,
+      algos,
+      crc32: wantCrc,
+      size: u8.length,
+      result: null,
+    })
+    return { jobId, size: u8.length }
+  },
+
+  /**
+   * 轮询哈希任务：首次调用完成全部计算（SHA → WebCrypto、MD5 → md5.js、CRC32 → 纯函数按 1 MiB 分块），
+   * 置 done 并缓存结果；已 done 的 jobId 幂等直接返回；无此 jobId 返回 missing（pct 100）。
+   */
+  async hashProgress(jobId) {
+    const job = FILE_HASH_JOBS.get(String(jobId))
+    if (!job) return { status: 'missing', processed: 0, total: 0, pct: 100, error: '', algos: {} }
+    if (!job.result) {
+      const u8 = job.bytes
+      const out = {}
+      for (const a of job.algos) {
+        if (a === 'md5') out.md5 = md5Hex(md5ArgOfBytes(u8))
+        else out[a] = toHex(await crypto.subtle.digest(SHA_NAMES[a], u8))
+      }
+      if (job.crc32) {
+        let reg = crc32Init()
+        for (let off = 0; off < job.size; off += 1024 * 1024) {
+          reg = crc32Update(reg, u8.subarray(off, Math.min(off + 1024 * 1024, job.size)))
+        }
+        out.crc32 = crc32Finish(reg)
+      }
+      job.status = 'done'
+      job.result = { algos: out, size: job.size }
+      job.bytes = null // 计算完成即释放字节引用，done 任务仅保留摘要结果（幂等返回）
+    }
+    return { status: 'done', processed: job.size, total: job.size, pct: 100, error: '', algos: { ...job.result.algos } }
+  },
+
+  /** 取消任务：仅运行中可取消（删除即后续轮询 missing）；返回 boolean 与 preload 对齐 */
+  cancelHash(jobId) {
+    const job = FILE_HASH_JOBS.get(String(jobId))
+    if (!job || job.status !== 'running') return false
+    FILE_HASH_JOBS.delete(String(jobId))
+    return true
+  },
+
+  /** 多选文件对话框在浏览器无宿主实现：返回空数组，页面走 input[type=file]（与 uTools 环境双形态对齐） */
+  pickFiles() {
+    return []
   },
 
   /* ---- RSA mock（WebCrypto）：行为与 preload 对齐 ---- */
