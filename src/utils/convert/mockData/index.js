@@ -16,6 +16,9 @@ export { PROVINCE_OPTIONS } from './data/regions.js'
 export { luhnCheck, luhnCheckDigit, bankOf } from './commerce.js'
 export { compressV6, v4SpecialClass } from './network.js'
 
+/** 页脚免责声明（spec §2 定稿文案，W12 UI 单一出处） */
+export const MOCK_DISCLAIMER = '本工具所有数据均为随机生成，可能与真实信息雷同，仅供软件开发测试使用，请勿用于非法用途。'
+
 /** 类型注册表：spec 11 类口径（IP 拆 v4/v6 → 12 项），W12 UI 直接消费 */
 export const MOCK_TYPES = [
   { id: 'phone', label: '手机号', gen: (rng) => genPhone(rng) },
