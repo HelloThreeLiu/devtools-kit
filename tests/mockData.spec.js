@@ -8,6 +8,7 @@ import {
 } from '../src/utils/convert/mockData/civic.js'
 import { compressV6, genIpv4, genIpv6, v4SpecialClass } from '../src/utils/convert/mockData/network.js'
 import { bankOf, genBankCard, genCompany, genPlate, luhnCheck, luhnCheckDigit } from '../src/utils/convert/mockData/commerce.js'
+import { ageFromBirth, genProfile, generateProfiles } from '../src/utils/convert/mockData/profile.js'
 import { MUNICIPALITIES, PROVINCES } from '../src/utils/convert/mockData/data/regions.js'
 import { PHONE_PREFIXES } from '../src/utils/convert/mockData/data/phones.js'
 import { BANK_BINS } from '../src/utils/convert/mockData/data/banks.js'
@@ -492,5 +493,58 @@ describe('commerce 生成器', () => {
       expect(orgs.some((o) => c.endsWith(o))).toBe(true)
       expect(c.length).toBeGreaterThanOrEqual(8)
     }
+  })
+})
+
+describe('profile 档案组合', () => {
+  test('ageFromBirth：生日前后边界', () => {
+    const now = new Date(2026, 11, 5) // 2026-12-05
+    expect(ageFromBirth('1990-01-01', now)).toBe(36)
+    expect(ageFromBirth('1990-12-31', now)).toBe(35) // 生日未到
+    expect(ageFromBirth('2005-12-05', now)).toBe(21)
+  })
+
+  test('单条档案：字段齐全且自洽（生日/性别/拼音/Luhn）', () => {
+    const now = new Date(2026, 11, 5)
+    for (let i = 0; i < 30; i++) {
+      const p = genProfile(rngOf(100 + i), { now })
+      expect(Object.keys(p).sort()).toEqual(
+        ['address', 'age', 'bankCard', 'birth', 'company', 'email', 'gender', 'idCard', 'name', 'phone', 'username'].sort(),
+      )
+      expect(['male', 'female']).toContain(p.gender)
+      // 身份证生日段 = 档案生日；顺序码奇偶 = 性别；校验位通过
+      expect(p.idCard.slice(6, 14)).toBe(p.birth.replaceAll('-', ''))
+      expect(Number(p.idCard[16]) % 2).toBe(p.gender === 'male' ? 1 : 0)
+      expect(validateIdCard(p.idCard)).toBe(true)
+      // 年龄自洽
+      expect(p.age).toBe(ageFromBirth(p.birth, now))
+      // 邮箱含 @；用户名 pinyinOnly 恒纯拼音数字
+      expect(p.email.includes('@')).toBe(true)
+      expect(/^[a-z0-9]+$/.test(p.username)).toBe(true)
+      // 银行卡 Luhn
+      expect(luhnCheck(p.bankCard)).toBe(true)
+    }
+  })
+
+  test('档案住址省 = 身份证省（区划表反查对拍；直辖市地址以市名开头且不重复）', () => {
+    for (let i = 0; i < 30; i++) {
+      const p = genProfile(rngOf(200 + i))
+      const hit = PROVINCES.find((x) => x.code === p.idCard.slice(0, 2))
+      expect(hit).toBeTruthy()
+      expect(p.address.startsWith(hit.name)).toBe(true)
+      if (MUNICIPALITIES.has(hit.code)) {
+        expect(p.address.includes(hit.name + hit.name)).toBe(false)
+      }
+    }
+  })
+
+  test('批量 50 条：逐条自洽 + 身份证唯一（去重生效）+ JSON 序列化往返', () => {
+    const list = generateProfiles(50, { rng: rngOf(7) })
+    expect(list.length).toBe(50)
+    const ids = list.map((p) => p.idCard)
+    expect(new Set(ids).size).toBe(50)
+    list.forEach((p) => expect(validateIdCard(p.idCard)).toBe(true))
+    const back = JSON.parse(JSON.stringify(list))
+    expect(back).toEqual(list)
   })
 })
