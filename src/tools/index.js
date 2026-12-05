@@ -24,6 +24,7 @@ import TextStatTool from './text-stat/index.vue'
 import QrcodeTool from './qrcode/index.vue'
 import ColorTool from './color/index.vue'
 import UnitConvertTool from './unit-convert/index.vue'
+import MockDataTool from './mock-data/index.vue'
 
 /** 主入口 feature.code（指向主界面） */
 export const MAIN_CODE = 'devtools-kit'
@@ -302,6 +303,18 @@ export const tools = [
     cmds: ['单位换算', '长度换算', '存储单位换算', '网速换算', 'unit-convert'],
     keywords: '字节 kb mb gb 数据大小 温度转换 时分秒 gib mib 公斤 千克 磅 英尺 英寸 英里 摄氏 华氏 带宽 网速 mbps 速率',
     component: UnitConvertTool,
+  },
+  {
+    id: 'mock-data',
+    code: 'mock-data',
+    name: '假数据生成',
+    description: '11 类测试数据批量生成：手机号 / 身份证 / 地址等，含用户档案组合',
+    icon: 'dice',
+    category: 'text',
+    priority: 'P1',
+    cmds: ['假数据', '测试数据', 'mock', 'mock数据', 'fake'],
+    keywords: 'mock fake 测试数据 身份证 手机号',
+    component: MockDataTool,
   },
 ]
 

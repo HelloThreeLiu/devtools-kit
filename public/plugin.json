@@ -182,6 +182,11 @@
       "code": "unit-convert",
       "description": "单位换算：长度 / 面积 / 重量 / 温度 / 数据大小 / 网络速率 / 时间",
       "cmds": ["单位换算", "长度换算", "存储单位换算", "网速换算", "unit-convert"]
+    },
+    {
+      "code": "mock-data",
+      "description": "假数据生成：手机号 / 身份证 / 地址等 11 类测试数据批量生成",
+      "cmds": ["假数据", "测试数据", "mock", "mock数据", "fake"]
     }
   ]
 }
