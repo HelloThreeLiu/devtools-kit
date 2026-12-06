@@ -2,10 +2,10 @@
  * preload services 浏览器 mock（utils/utools.js 在非 uTools 环境启用）
  * 接口与 public/preload.js 一致：hash / historyRead / historyWrite
  * · SHA 系列：Web Crypto（Node ≥20 的 vitest 环境同样可用，正确性有单测保证）
- * · MD5：纯 JS 实现（src/utils/md5.js）
+ * · MD5：纯 JS 实现（src/utils/md5.js）：文本走 md5Hex，文件字节直入 md5HexBytes（W14 消歧，无编码降级）
  * · 历史：localStorage 持久化（不可用则内存）
  */
-import { md5Hex } from './md5.js'
+import { md5Hex, md5HexBytes } from './md5.js'
 // 文件哈希 mock（R2.4，浏览器调试）：filePath 不可用，页面传 { name, bytes, algos, crc32 }
 // bytes 为 ArrayBuffer/Uint8Array；SHA 走 WebCrypto、MD5 走 md5.js、CRC32 走 convert/fileHash.js 纯函数
 import { crc32Finish, crc32Init, crc32Update } from './convert/fileHash.js'
@@ -76,20 +76,6 @@ const FILE_HASH_JOBS = new Map()
 /** ArrayBuffer/Uint8Array → 小写 hex */
 function toHex(buf) {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('')
-}
-
-/**
- * md5Hex 只接受字符串（内部经 TextEncoder 按 UTF-8 重编码），字节入参需适配：
- * 优先按 UTF-8 严格解码（合法文本文件——含中文——解码/重编码字节精确往返，MD5 与真机一致；
- * ignoreBOM 防 BOM 被剥除导致偏差）；非法 UTF-8（真二进制）退回逐字节 Latin-1 串，
- * 该路径仅对纯 ASCII 字节精确（mock 无 2GB 大文件场景，可接受；二进制校验以真机 preload 为准）。
- */
-function md5ArgOfBytes(u8) {
-  try {
-    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(u8)
-  } catch (e) {
-    return Array.from(u8, (b) => String.fromCharCode(b)).join('')
-  }
 }
 
 function readHistory() {
@@ -178,7 +164,7 @@ export default {
       const u8 = job.bytes
       const out = {}
       for (const a of job.algos) {
-        if (a === 'md5') out.md5 = md5Hex(md5ArgOfBytes(u8))
+        if (a === 'md5') out.md5 = md5HexBytes(u8)
         else out[a] = toHex(await crypto.subtle.digest(SHA_NAMES[a], u8))
       }
       if (job.crc32) {

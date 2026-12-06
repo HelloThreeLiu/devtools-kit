@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { createHash } from 'node:crypto'
-import { md5Hex } from '../src/utils/md5.js'
+import { md5Hex, md5HexBytes } from '../src/utils/md5.js'
 import mockServices from '../src/utils/services-mock.js'
 import { composeSalt, md5Short, randomString, saltRuleText } from '../src/utils/convert/hash.js'
 
@@ -154,5 +154,24 @@ describe('R1.3 randomString（随机字符串，crypto 熵源 + 拒绝采样）'
   test('连续生成不重复（真实熵源抽查 20 次）', () => {
     const set = new Set(Array.from({ length: 20 }, () => randomString(16)))
     expect(set.size).toBe(20)
+  })
+})
+
+describe('md5HexBytes 字节入口（R2.4 W14：mock 二进制路径消歧）', () => {
+  test('标准向量：字节入口与字符串入口一致', () => {
+    const enc = (s) => new TextEncoder().encode(s)
+    expect(md5HexBytes(enc('abc'))).toBe(md5Hex('abc'))
+    expect(md5HexBytes(enc('abc'))).toBe('900150983cd24fb0d6963f7d28e17f72')
+  })
+
+  test('二进制字节（含 0x80–0xff）不再经 UTF-8 重编码失真', () => {
+    const bin = new Uint8Array(Array.from({ length: 256 }, (_, i) => i))
+    // 与 node:crypto 权威对拍
+    expect(md5HexBytes(bin)).toBe(createHash('md5').update(bin).digest('hex'))
+  })
+
+  test('md5Hex(str) 委托后行为不变（含空串与中文）', () => {
+    expect(md5Hex('')).toBe('d41d8cd98f00b204e9800998ecf8427e')
+    expect(md5Hex('你好')).toBe(md5HexBytes(new TextEncoder().encode('你好')))
   })
 })

@@ -2,6 +2,7 @@
  * 纯 JS MD5（RFC 1321）
  * 仅用于浏览器调试环境的 services mock；uTools 正式环境走 preload 的 node:crypto。
  * 正确性由 tests/hash.spec.js 标准向量保证。
+ * · md5HexBytes(bytes)：字节直入（W14，mock 二进制路径消歧）；md5Hex(str) 委托 TextEncoder
  */
 
 const S = [
@@ -16,8 +17,8 @@ for (let i = 0; i < 64; i++) K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 2 ** 
 
 const rotl = (x, c) => (x << c) | (x >>> (32 - c))
 
-export function md5Hex(str) {
-  const msg = Array.from(new TextEncoder().encode(String(str ?? '')))
+export function md5HexBytes(bytes) {
+  const msg = Array.from(bytes ?? [])
   const bitLen = msg.length * 8
 
   // padding：0x80 + 0…直到 ≡ 56 (mod 64)，再补 64 位小端长度
@@ -78,4 +79,8 @@ export function md5Hex(str) {
     .flatMap((w) => [w & 0xff, (w >>> 8) & 0xff, (w >>> 16) & 0xff, (w >>> 24) & 0xff])
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('')
+}
+
+export function md5Hex(str) {
+  return md5HexBytes(new TextEncoder().encode(String(str ?? '')))
 }
