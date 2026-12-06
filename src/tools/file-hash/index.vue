@@ -36,6 +36,11 @@ const doneGroups = computed(() => {
 const notDoneFiles = computed(() => files.value.filter((f) => f.status !== 'done'))
 const hasDup = computed(() => doneGroups.value.dup.length > 0)
 
+/** done 但缺基准算法结果的文件（分批不同算法集后切换基准的场景）：恒显示，不受 dupOnly 门控 */
+const uncomputedFiles = computed(() =>
+  files.value.filter((f) => f.status === 'done' && !f.algos[baseline.value]),
+)
+
 const timers = new Map()
 
 const running = computed(() => files.value.some((f) => f.status === 'running'))
@@ -346,57 +351,78 @@ onUnmounted(() => {
             </button>
           </div>
 
-          <template v-if="!dupOnly || hasDup">
-            <div v-for="g in doneGroups.dup" :key="`d-${g.hash}`" class="fh-group">
-              <div class="field-row fh-group-head">
-                <span class="tag" style="color: var(--danger, #e5484d)">重复 ×{{ g.files.length }} · {{ g.hash.slice(0, 8) }}</span>
+          <div v-for="g in doneGroups.dup" :key="`d-${g.hash}`" class="fh-group">
+            <div class="field-row fh-group-head">
+              <span class="tag" style="color: var(--danger, #e5484d)">重复 ×{{ g.files.length }} · {{ g.hash.slice(0, 8) }}</span>
+            </div>
+            <div v-for="f in g.files" :key="f.key" class="fh-file">
+              <div class="field-row">
+                <code class="fh-name" :title="f.path || f.name">{{ f.name }}</code>
+                <span class="tag">{{ bytesFmt(f.size) }}</span>
+                <span class="grow"></span>
+                <button type="button" class="icon-btn" :aria-label="`移除 ${f.name}`" title="移除" @click="removeFile(files.indexOf(f))">
+                  <Icon name="x" size="sm" />
+                </button>
               </div>
-              <div v-for="f in g.files" :key="f.key" class="fh-file">
-                <div class="field-row">
-                  <code class="fh-name" :title="f.path || f.name">{{ f.name }}</code>
-                  <span class="tag">{{ bytesFmt(f.size) }}</span>
+              <div class="fh-algos">
+                <div v-for="(hex, a) in f.algos" :key="a" class="field-row fh-algo-row">
+                  <span class="tag">{{ a.toUpperCase() }}</span>
+                  <code class="fh-hex" :style="a === baseline ? 'font-weight: 600' : undefined">{{ hex }}</code>
                   <span class="grow"></span>
-                  <button type="button" class="icon-btn" :aria-label="`移除 ${f.name}`" title="移除" @click="removeFile(files.indexOf(f))">
-                    <Icon name="x" size="sm" />
+                  <button type="button" class="icon-btn" :aria-label="`复制 ${a}`" title="复制" @click="copyText(hex, a.toUpperCase())">
+                    <Icon name="copy" size="sm" />
                   </button>
-                </div>
-                <div class="fh-algos">
-                  <div v-for="(hex, a) in f.algos" :key="a" class="field-row fh-algo-row">
-                    <span class="tag">{{ a.toUpperCase() }}</span>
-                    <code class="fh-hex" :style="a === baseline ? 'font-weight: 600' : undefined">{{ hex }}</code>
-                    <span class="grow"></span>
-                    <button type="button" class="icon-btn" :aria-label="`复制 ${a}`" title="复制" @click="copyText(hex, a.toUpperCase())">
-                      <Icon name="copy" size="sm" />
-                    </button>
-                  </div>
                 </div>
               </div>
             </div>
-            <div v-for="g in doneGroups.unique" :key="`u-${g.hash}`" class="fh-group">
-              <div class="field-row fh-group-head"><span class="tag">唯一</span></div>
-              <div v-for="f in g.files" :key="f.key" class="fh-file">
-                <div class="field-row">
-                  <code class="fh-name" :title="f.path || f.name">{{ f.name }}</code>
-                  <span class="tag">{{ bytesFmt(f.size) }}</span>
+          </div>
+          <div v-if="!dupOnly" v-for="g in doneGroups.unique" :key="`u-${g.hash}`" class="fh-group">
+            <div class="field-row fh-group-head"><span class="tag">唯一</span></div>
+            <div v-for="f in g.files" :key="f.key" class="fh-file">
+              <div class="field-row">
+                <code class="fh-name" :title="f.path || f.name">{{ f.name }}</code>
+                <span class="tag">{{ bytesFmt(f.size) }}</span>
+                <span class="grow"></span>
+                <button type="button" class="icon-btn" :aria-label="`移除 ${f.name}`" title="移除" @click="removeFile(files.indexOf(f))">
+                  <Icon name="x" size="sm" />
+                </button>
+              </div>
+              <div class="fh-algos">
+                <div v-for="(hex, a) in f.algos" :key="a" class="field-row fh-algo-row">
+                  <span class="tag">{{ a.toUpperCase() }}</span>
+                  <code class="fh-hex" :style="a === baseline ? 'font-weight: 600' : undefined">{{ hex }}</code>
                   <span class="grow"></span>
-                  <button type="button" class="icon-btn" :aria-label="`移除 ${f.name}`" title="移除" @click="removeFile(files.indexOf(f))">
-                    <Icon name="x" size="sm" />
+                  <button type="button" class="icon-btn" :aria-label="`复制 ${a}`" title="复制" @click="copyText(hex, a.toUpperCase())">
+                    <Icon name="copy" size="sm" />
                   </button>
-                </div>
-                <div class="fh-algos">
-                  <div v-for="(hex, a) in f.algos" :key="a" class="field-row fh-algo-row">
-                    <span class="tag">{{ a.toUpperCase() }}</span>
-                    <code class="fh-hex" :style="a === baseline ? 'font-weight: 600' : undefined">{{ hex }}</code>
-                    <span class="grow"></span>
-                    <button type="button" class="icon-btn" :aria-label="`复制 ${a}`" title="复制" @click="copyText(hex, a.toUpperCase())">
-                      <Icon name="copy" size="sm" />
-                    </button>
-                  </div>
                 </div>
               </div>
             </div>
-          </template>
-          <div v-else class="fh-empty">没有重复文件（按 {{ baseline.toUpperCase() }} 基准）</div>
+          </div>
+          <div v-if="uncomputedFiles.length" class="fh-group">
+            <div class="field-row fh-group-head"><span class="tag">未算 {{ baseline.toUpperCase() }}</span></div>
+            <div v-for="f in uncomputedFiles" :key="f.key" class="fh-file">
+              <div class="field-row">
+                <code class="fh-name" :title="f.path || f.name">{{ f.name }}</code>
+                <span class="tag">{{ bytesFmt(f.size) }}</span>
+                <span class="grow"></span>
+                <button type="button" class="icon-btn" :aria-label="`移除 ${f.name}`" title="移除" @click="removeFile(files.indexOf(f))">
+                  <Icon name="x" size="sm" />
+                </button>
+              </div>
+              <div class="fh-algos">
+                <div v-for="(hex, a) in f.algos" :key="a" class="field-row fh-algo-row">
+                  <span class="tag">{{ a.toUpperCase() }}</span>
+                  <code class="fh-hex">{{ hex }}</code>
+                  <span class="grow"></span>
+                  <button type="button" class="icon-btn" :aria-label="`复制 ${a}`" title="复制" @click="copyText(hex, a.toUpperCase())">
+                    <Icon name="copy" size="sm" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div v-if="dupOnly && !hasDup" class="fh-empty">没有重复文件（按 {{ baseline.toUpperCase() }} 基准）</div>
         </div>
         <div class="pane-foot">大文件流式计算不整读内存；与 certutil / shasum 结果一致（真机走查项）；hex 恒小写</div>
       </div>
