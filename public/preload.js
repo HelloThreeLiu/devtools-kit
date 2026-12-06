@@ -221,6 +221,8 @@ function validateDialogPath(filePath) {
 window.services = {
   /** 构建标记：preload 只在插件装载时执行一次，用于诊断「渲染进程新、preload 旧」的版本偏差 */
   __buildTag: 'v1.1.1-20261130',
+  /** 支持的流式哈希算法清单（与 src/utils/convert/fileHash.js FORMAT_ALGOS 对齐，去 crc32）——测试三方锁定用 */
+  __algos: ALGOS.slice(),
   /**
    * 哈希计算（PRD 4.3.6）
    * @param {string} text

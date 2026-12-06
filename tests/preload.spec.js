@@ -1,8 +1,9 @@
 import { describe, expect, test, afterAll } from 'vitest'
 import { createDecipheriv, createVerify, createPublicKey, publicEncrypt, constants, randomBytes } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, parse, isAbsolute } from 'node:path'
+import { FORMAT_ALGOS } from '../src/utils/convert/fileHash.js'
 
 /* 真实 preload.js 冒烟（此前 preload 从未纳入测试，rsaGenerateKeyPair 漏挂 services 的缺陷正是盲区）。
    Node 环境 stub window / utools 全局后按副作用加载，node:crypto 可用（与 uTools 宿主同基座）。 */
@@ -50,6 +51,10 @@ const ALL_ACTIONS = [
   'historyWrite',
   'historyPath',
   'saveFile',
+  'hashFile',
+  'hashProgress',
+  'cancelHash',
+  'pickFiles',
 ]
 
 describe('preload 动作清单完整性（真机反馈：rsaGenerateKeyPair 漏挂 services 回归）', () => {
@@ -254,5 +259,51 @@ describe('preload historyWrite 兜底校验（审核建议整改 3：白名单 +
     expect(typeof p).toBe('string')
     expect(isAbsolute(p)).toBe(true)
     expect(p.endsWith('history.json')).toBe(true)
+  })
+})
+
+describe('preload 文件哈希行为冒烟（R2.4 W14）', () => {
+  const file = join(TMP_DIR, 'hash-smoke.txt')
+
+  /** 轮询至终态（5s 超时守卫） */
+  async function waitTerminal(jobId) {
+    for (let i = 0; i < 100; i++) {
+      const r = services.hashProgress(jobId)
+      if (r.status !== 'running') return r
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    }
+    throw new Error('hashProgress 轮询超时')
+  }
+
+  test('ALGOS 锁定：preload __algos ↔ FORMAT_ALGOS（去 crc32）三方一致', () => {
+    expect(services.__algos).toEqual(FORMAT_ALGOS.filter((a) => a !== 'crc32'))
+  })
+
+  test('流式冒烟：临时文件 → done → 标准向量对拍（md5/sha256/crc32）', async () => {
+    writeFileSync(file, 'abc')
+    const { jobId } = services.hashFile({ filePath: file, algos: ['md5', 'sha256'], crc32: true })
+    const r = await waitTerminal(jobId)
+    expect(r.status).toBe('done')
+    expect(r.algos.md5).toBe('900150983cd24fb0d6963f7d28e17f72')
+    expect(r.algos.sha256).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
+    const { crc32Init, crc32Update, crc32Finish } = await import('../src/utils/convert/fileHash.js')
+    let reg = crc32Init()
+    reg = crc32Update(reg, new TextEncoder().encode('abc'))
+    expect(r.algos.crc32).toBe(crc32Finish(reg))
+    expect(r.pct).toBe(100)
+  })
+
+  test('取消路径：启动后立即取消 → 轮询 missing（终态删除口径）', async () => {
+    writeFileSync(`${file}.big`, 'x'.repeat(2 * 1024 * 1024))
+    const { jobId } = services.hashFile({ filePath: `${file}.big`, algos: ['md5'] })
+    expect(services.cancelHash(jobId)).toBe(true)
+    const r = await waitTerminal(jobId)
+    expect(['missing', 'canceled']).toContain(r.status) // 终态删除口径下轮询返回 missing
+    expect(services.cancelHash(jobId)).toBe(false)
+  })
+
+  test('空算法抛「至少勾选一种算法」；不存在路径抛错', () => {
+    expect(() => services.hashFile({ filePath: file, algos: [], crc32: false })).toThrow(/至少勾选一种算法/)
+    expect(() => services.hashFile({ filePath: join(TMP_DIR, 'no-such-file.bin'), algos: ['md5'] })).toThrow()
   })
 })
