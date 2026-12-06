@@ -336,7 +336,7 @@ DevTools Kit
   ② 手机号段不含虚拟运营商专用段（170/171/162/165/167 等，有反馈再扩充）；③ 车牌序号组合为简化模拟、
   机关字母为常见集合简化；④ 不做输入正则直达（手机号/身份证正则会把用户粘贴的真实数据误呼出至本工具，
   语义不符，同 §4.4.2 Cron 落档理由）；⑤ 英文人名 / 海外地址 / 金额生成 / 按生日区间自定义身份证不做。
-- 验收：docs/superpowers/specs/2026-12-05-mock-data-design.md §10（43+3 项单测 + 真机走查清单）。
+- 验收：docs/superpowers/specs/2026-12-05-mock-data-design.md §10（47 项单测 + 真机走查清单）。
 
 #### 4.3.11 文件哈希（R2.4 核心，W13）
 
@@ -541,6 +541,15 @@ DevTools Kit
 | `unicode` | unicode / unicode转中文 | 直达 Unicode（P1） |
 | `case-convert` | 命名转换 / 驼峰转换 | 直达命名风格（P1） |
 | `text-stat` | 文本统计 / 字数统计 | 直达文本统计（P1） |
+| `base32` | base32 / Base32转码 / base32编码 | 直达 Base32 编解码（P1，v1.1） |
+| `file-b64` | 图片转Base64 / 文件转Base64 / base64图片 / file2b64 | 直达图片/文件转 Base64（P0，v1.1） |
+| `encoding` | 编码转换 / GBK / 乱码 / encoding | 直达字符编码转换（P1，v1.1） |
+| `aes` | AES加密 / AES解密 / AES / aes | 直达 AES 加解密（P1，v1.1 提前交付） |
+| `rsa` | RSA加密 / RSA解密 / RSA / rsa | 直达 RSA 加解密（P1，v1.1 提前交付） |
+| `unit-convert` | 单位换算 / 长度换算 / 存储单位换算 / 网速换算 / unit-convert | 直达单位换算（P1，v1.2 提前交付） |
+| `mock-data` | 假数据 / 测试数据 / mock / mock数据 / fake | 直达假数据生成（P1，v1.3；不做输入正则直达，理由见 §4.3.10） |
+| `ascii` | ascii / ASCII码表 / 码表 / ASCII对照 / ASCII表 | 直达 ASCII 码表（P1，v1.3） |
+| `file-hash` | 文件哈希 / 文件校验 / 文件MD5 / 校验 / filehash | 直达文件哈希（P1，v1.3） |
 
 > 每个工具 cmds ≤ 5 个（uTools 上限），优先中文高频词 + 英文惯用词；中文自动支持拼音/首字母搜索。
 
