@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { bytesFmt, crc32Finish, crc32Init, crc32Update, FORMAT_ALGOS } from '../src/utils/convert/fileHash.js'
+import { bytesFmt, crc32Finish, crc32Init, crc32Update, FORMAT_ALGOS, groupByAlgoHash } from '../src/utils/convert/fileHash.js'
 
 const enc = (s) => new TextEncoder().encode(s)
 
@@ -44,5 +44,46 @@ describe('fileHash 纯函数（R2.4）', () => {
     expect(bytesFmt(1536)).toBe('1.5 KB')
     expect(bytesFmt(5 * 1024 * 1024)).toBe('5 MB')
     expect(bytesFmt(2 * 1024 * 1024 * 1024)).toBe('2 GB')
+  })
+})
+
+describe('groupByAlgoHash 多文件对比分组（R2.4 W14）', () => {
+  const mk = (name, md5) => ({ name, algos: { md5 } })
+
+  test('重复组在前（组大小降序）、唯一组按首文件名排序', () => {
+    const files = [
+      mk('c.bin', 'h2'),
+      mk('a.bin', 'h1'),
+      mk('b.bin', 'h1'),
+      mk('d.bin', 'h1'),
+      mk('e.bin', 'h3'),
+    ]
+    const { dup, unique } = groupByAlgoHash(files, 'md5')
+    expect(dup.length).toBe(1)
+    expect(dup[0].hash).toBe('h1')
+    expect(dup[0].files.map((f) => f.name)).toEqual(['a.bin', 'b.bin', 'd.bin'])
+    expect(unique.length).toBe(2)
+    expect(unique.map((g) => g.files[0].name)).toEqual(['c.bin', 'e.bin'])
+  })
+
+  test('无基准算法结果的文件不进组（missing 入参口径）', () => {
+    const files = [mk('x.bin', 'h1'), { name: 'no-algo.bin', algos: {} }]
+    const { dup, unique } = groupByAlgoHash(files, 'md5')
+    expect(dup.length).toBe(0)
+    expect(unique.length).toBe(1)
+    expect(unique[0].files[0].name).toBe('x.bin')
+  })
+
+  test('空入参 / 未知算法 → 两组皆空', () => {
+    expect(groupByAlgoHash([], 'md5')).toEqual({ dup: [], unique: [] })
+    expect(groupByAlgoHash([mk('a.bin', 'h1')], 'sha3')).toEqual({ dup: [], unique: [] })
+  })
+
+  test('zh 排序：唯一组按首文件名中文拼音语境排序稳定', () => {
+    const files = [mk('乙.bin', 'u'), mk('甲.bin', 'v')]
+    const { unique } = groupByAlgoHash(files, 'md5')
+    // localeCompare zh 稳定排序（不断言具体先后，仅断言确定性）
+    const once = groupByAlgoHash(files, 'md5').unique
+    expect(unique).toEqual(once)
   })
 })

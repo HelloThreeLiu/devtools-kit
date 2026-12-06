@@ -50,3 +50,30 @@ export function bytesFmt(n) {
   const s = v.toFixed(1).replace(/\.0$/, '')
   return `${s} ${units[u]}`
 }
+
+/**
+ * 多文件对比分组（R2.4 W14）：done 文件按基准算法摘要分组。
+ * 无该算法结果的文件不进组（UI 置「未算」区）；dup 组按组内文件数降序，
+ * unique 组按组内首个文件名 zh locale 排序。
+ * @param {{ name: string, algos: Record<string,string> }[]} files
+ * @param {string} algo 基准算法 id
+ * @returns {{ dup: { hash: string, files: object[] }[], unique: { hash: string, files: object[] }[] }}
+ */
+export function groupByAlgoHash(files, algo) {
+  const map = new Map()
+  for (const f of files ?? []) {
+    const hash = f?.algos?.[algo]
+    if (!hash) continue
+    if (!map.has(hash)) map.set(hash, [])
+    map.get(hash).push(f)
+  }
+  const dup = []
+  const unique = []
+  for (const [hash, fs] of map) {
+    if (fs.length > 1) dup.push({ hash, files: fs })
+    else unique.push({ hash, files: fs })
+  }
+  dup.sort((a, b) => b.files.length - a.files.length)
+  unique.sort((a, b) => (a.files[0]?.name ?? '').localeCompare(b.files[0]?.name ?? '', 'zh-Hans-CN'))
+  return { dup, unique }
+}
