@@ -8,7 +8,7 @@
   "features": [
     {
       "code": "devtools-kit",
-      "description": "开发工具箱：聚合高频开发辅助工具",
+      "description": "开发工具箱：24 个高频开发工具——编解码、哈希校验、加解密、假数据生成、ASCII 码表等，全部本地计算，数据不出本机",
       "cmds": ["开发工具箱", "工具箱", "devtools"]
     },
     {
