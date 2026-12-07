@@ -333,8 +333,8 @@ onUnmounted(() => {
           </div>
 
           <div class="field-row fh-cmp-bar">
-            <span class="tag">对比基准</span>
-            <div class="seg seg--wrap" role="group" aria-label="对比基准算法">
+            <span class="tag">判重基准</span>
+            <div class="seg seg--wrap" role="group" aria-label="判重基准算法">
               <button
                 v-for="a in ALGO_LABELS"
                 :key="a.id"
@@ -345,6 +345,7 @@ onUnmounted(() => {
                 {{ a.label }}
               </button>
             </div>
+            <span style="font-size: var(--fs-12); color: var(--muted)">按判重基准算法的摘要判断文件是否相同；切换仅重排展示，不重算</span>
             <span class="grow"></span>
             <button type="button" class="btn btn--ghost" :aria-pressed="dupOnly" @click="dupOnly = !dupOnly">
               {{ dupOnly ? '✓ 仅看重复' : '仅看重复' }}
@@ -422,7 +423,7 @@ onUnmounted(() => {
               </div>
             </div>
           </div>
-          <div v-if="dupOnly && !hasDup" class="fh-empty">没有重复文件（按 {{ baseline.toUpperCase() }} 基准）</div>
+          <div v-if="dupOnly && !hasDup" class="fh-empty">没有重复文件（按 {{ baseline.toUpperCase() }} 判重）</div>
         </div>
         <div class="pane-foot">大文件流式计算不整读内存；与 certutil / shasum 结果一致（真机走查项）；hex 恒小写</div>
       </div>
